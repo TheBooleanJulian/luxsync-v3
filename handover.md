@@ -78,7 +78,7 @@ Built in v0.18.0 and off until these are set. You get a message when a client is
 
 ## Current state
 
-- **v0.18.0** on `main`, deployed by Workers Builds, served at `luxsync-v3.thebooleanjulian.dev` and `luxsync-v3.accurova.com`.
+- **v0.18.1** on `main`, deployed by Workers Builds, served at `luxsync-v3.thebooleanjulian.dev` and `luxsync-v3.accurova.com`.
 - **Debugging:** [`/admin#errors`](https://luxsync-v3.accurova.com/admin#errors) is the error console: every server error and every error report a client was shown. Paste a client's `Ref` into its search. [`/admin#health`](https://luxsync-v3.accurova.com/admin#health) shows what's failing now. The Worker serves previews, downloads and zips from the R2 mirror ([`worker/src/mirror.js`](worker/src/mirror.js)) and falls back to Drive.
 - The mirror copies every opened gallery via a cron job every 5 min. Originals expire 30 days after the last open; thumbnails and previews never do. Galleries and their status are listed on [`/admin`](https://luxsync-v3.thebooleanjulian.dev/admin).
 
@@ -98,6 +98,7 @@ Built in v0.18.0 and off until these are set. You get a message when a client is
   - Owner sign-in and Telegram alerts (steps 3 and 4).
   - Tests in GitHub Actions.
   - Workers Logs on.
+- **2026-11-30, v0.18.1:** multi-part zips work with download managers (a client's FDM lost parts 2+ of T1022), and each part is named `(part N of M)`.
 
 ## Open questions / not done
 

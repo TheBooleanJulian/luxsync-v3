@@ -54,3 +54,7 @@ CREATE INDEX IF NOT EXISTS error_log_ref ON error_log (ref);
 
 -- Telegram alert throttling (worker/src/alerts.js): when each kind of alert last went out.
 CREATE TABLE IF NOT EXISTS alert_state (key TEXT PRIMARY KEY, sent_at TEXT NOT NULL);
+
+-- Zip tickets (worker/src/ziptickets.js): a zip's file list behind a GET link
+-- that download managers can request again. Kept 24 h, pruned by the cron.
+CREATE TABLE IF NOT EXISTS zip_tickets (id TEXT PRIMARY KEY, created TEXT NOT NULL, payload TEXT NOT NULL);
