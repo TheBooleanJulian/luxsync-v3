@@ -1686,7 +1686,7 @@ footer .footer-link:hover{text-decoration:underline;}
     form.appendChild(providerInput);
     const extra = {
       email: v.email, optin: v.optin ? '1' : '0', source: currentSourceId || '',
-      gallery_name: currentGalleryName, kind, part, total, job_id: jobId,
+      gallery_name: currentGalleryName, kind, part, parts: z.parts || 1, total, job_id: jobId,
     };
     for(const [name, value] of Object.entries(extra)){
       const f = document.createElement('input');
