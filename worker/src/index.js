@@ -17,6 +17,7 @@ import {
 import * as drive from "./providers/drive.js";
 import * as dropbox from "./providers/dropbox.js";
 import { generatorToStream, zipStream } from "./zip.js";
+import { loadTicket, pruneTickets, saveTicket } from "./ziptickets.js";
 import {
   HttpError, LuxError, annotateError, clientIp, contentDisposition, dedupeNames, describe, guessType, isVideo, json,
   recordError, requireAdmin, requireEmail, resumeRange, sanitizeZipName, sleep,
@@ -202,9 +203,15 @@ async function downloadFile(request, env, providerName, fileRef, url) {
   return new Response(data, { headers });
 }
 
-async function downloadZip(request, env, ctx) {
-  await limit(env, request, "ZIP");
-  const form = await request.formData();
+/** The gallery page's zip form. Validates and logs it, saves the file list as a
+ * ticket and redirects to the GET link that streams the zip (src/ziptickets.js
+ * says why: download managers re-request the URL and drop a POST body). */
+async function startZip(request, env) {
+  await limit(env, request, "DOWNLOAD");
+  let form;
+  try { form = await request.formData(); } catch {
+    throw new HttpError(400, "This zip request has no file list. Go back to the gallery and tap the download button again.");
+  }
   const field = (n, d = "") => (form.get(n) ?? d);
   const providerName = field("provider", "drive");
   const provider = getProvider(providerName);
@@ -229,7 +236,8 @@ async function downloadZip(request, env, ctx) {
 
   // A very large "Download All" is sent as several zips; log it once (part 0)
   // with the full file count rather than once per chunk.
-  if (Number(field("part", 0)) === 0) {
+  const part = Number(field("part", 0)) || 0;
+  if (part === 0) {
     await dl.logDownload(env, {
       email, optin: Number(field("optin", 0)) === 1, provider: providerName, source: field("source"),
       galleryName: field("gallery_name"), kind, filenames: names,
@@ -237,7 +245,23 @@ async function downloadZip(request, env, ctx) {
     });
   }
 
-  const job = newJob(field("job_id"), refs.length);
+  // Each part gets its own filename, so parts never overwrite each other.
+  const parts = Number(field("parts", 1)) || 1;
+  const base = sanitizeZipName(field("zip_name", "gallery"));
+  const zipName = `${parts > 1 ? `${base} (part ${part + 1} of ${parts})` : base}.zip`;
+  const id = await saveTicket(env, { provider: providerName, refs, names, source: field("source"), jobId: field("job_id"), zipName });
+  return new Response(null, { status: 303, headers: { Location: `/api/zip/${id}/${encodeURIComponent(zipName)}`, "Cache-Control": "no-store" } });
+}
+
+/** GET /api/zip/<ticket>/<name>.zip: stream the zip. Safe to request again. */
+async function downloadZip(request, env, ctx, ticketId) {
+  await limit(env, request, "ZIP");
+  const ticket = await loadTicket(env, ticketId);
+  if (!ticket) throw new HttpError(410, "This download link has expired. Go back to the gallery and download again.");
+  const { provider: providerName, refs, names, source, jobId, zipName } = ticket;
+  const provider = getProvider(providerName);
+
+  const job = newJob(jobId, refs.length);
   const track = (force = false) => ctx.waitUntil(saveJob(job, force));
   const setBytes = (n) => { job.bytes = n; track(); };
 
@@ -256,7 +280,7 @@ async function downloadZip(request, env, ctx) {
     } catch (err) {
       job.st[i] = "f";
       job.fail[i] = describe(err, `zip member ${names[i]}`);
-      annotateError(job.fail[i].ref, { gallery: field("source"), path: "/api/download-zip" });
+      annotateError(job.fail[i].ref, { gallery: source, path: "/api/zip" });
       throw err;
     }
   }
@@ -281,7 +305,7 @@ async function downloadZip(request, env, ctx) {
         } catch (err) {
           job.st[i] = "f";
           const fail = (job.fail[i] = describe(err, `zip member ${names[i]}`));
-          annotateError(fail.ref, { gallery: field("source"), path: "/api/download-zip" });
+          annotateError(fail.ref, { gallery: source, path: "/api/zip" });
           missing.push(`${names[i]}  [${fail.code} ref ${fail.ref}]`);
           continue;
         }
@@ -295,7 +319,7 @@ async function downloadZip(request, env, ctx) {
       } catch (err) {
         job.st[i] = "f";
         const fail = (job.fail[i] = describe(err, `zip member ${names[i]}`));
-        annotateError(fail.ref, { gallery: field("source"), path: "/api/download-zip" });
+        annotateError(fail.ref, { gallery: source, path: "/api/zip" });
         missing.push(`${names[i]}  [${fail.code} ref ${fail.ref}]`);
         continue;
       }
@@ -321,7 +345,7 @@ async function downloadZip(request, env, ctx) {
       job.error = err instanceof Error
         ? describe(err, "zip")
         : { code: "LS-ZIP-FAIL", message: "The download was cancelled or the connection closed.", ref: "" };
-      annotateError(job.error.ref, { gallery: field("source"), path: "/api/download-zip" });
+      annotateError(job.error.ref, { gallery: source, path: "/api/zip" });
       await saveJob(job, true);
       throw err;
     } finally {
@@ -330,9 +354,8 @@ async function downloadZip(request, env, ctx) {
     }
   }
 
-  const zipName = `${sanitizeZipName(field("zip_name", "gallery"))}.zip`;
   return new Response(generatorToStream(trackedZip()), {
-    headers: { "Content-Type": "application/zip", "Content-Disposition": contentDisposition(zipName) },
+    headers: { "Content-Type": "application/zip", "Content-Disposition": contentDisposition(zipName), "Cache-Control": "no-store" },
   });
 }
 
@@ -457,7 +480,8 @@ async function route(request, env, ctx) {
 
   if (path === "/admin" || path.startsWith("/api/admin/")) return adminRoutes(request, env, ctx, url);
   if (path === "/api/gallery" && method === "POST") return getGallery(request, env, ctx);
-  if (path === "/api/download-zip" && method === "POST") return downloadZip(request, env, ctx);
+  if (path === "/api/download-zip" && method === "POST") return startZip(request, env);
+  if (method === "GET" && (m = /^\/api\/zip\/([^/]+)\/[^/]+$/.exec(path))) return downloadZip(request, env, ctx, m[1]);
   if (path === "/api/client-error" && method === "POST") {
     await limit(env, request, "DOWNLOAD");
     let body;
@@ -515,6 +539,7 @@ export default {
       await runWatch(env, PROVIDERS).catch(failed("runWatch"));
       await runMirror(env, PROVIDERS).catch(failed("runMirror"));
       await pruneErrors(env).catch(failed("pruneErrors"));
+      await pruneTickets(env).catch(failed("pruneTickets"));
       await flushErrors(env);
       await checkAlerts(env);
     })());

@@ -6,7 +6,7 @@
 
 **A premium, dependency-free photo gallery that turns any public Google Drive or Dropbox folder into a scrollable, previewable, downloadable client gallery.**
 
-![Version](https://img.shields.io/badge/version-0.18.0-00E5FF)
+![Version](https://img.shields.io/badge/version-0.18.1-00E5FF)
 ![Python](https://img.shields.io/badge/-Python-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/-FastAPI-009688?logo=fastapi&logoColor=white)
 ![Zeabur](https://img.shields.io/badge/-Zeabur-6C5CE7)
@@ -299,6 +299,7 @@ lists the failed files, and a `_MISSING_FILES.txt` inside the zip names them wit
 
 Summarised from commit history, most recent first. Versions follow `0.MINOR.PATCH` — MINOR for new features/architecture changes, PATCH for fixes.
 
+- **v0.18.1 — 2026-11-30 (download managers)** — Multi-part zips work with download managers (Free Download Manager, IDM). They re-request a download themselves and dropped the zip form's POST body, so parts 2+ failed with a server crash. `POST /api/download-zip` now saves the file list as a 24-hour ticket in D1 (`zip_tickets`, pruned by the cron) and redirects to `GET /api/zip/<ticket>/<name>.zip`, which can be requested again. Each part of a big gallery has its own name, `<gallery> (part 2 of 3).zip`, so parts no longer overwrite each other. A zip request with no file list gets a clear 400 instead of `LS-UNHANDLED`.
 - **v0.18.0 — 2026-11-27 (robustness)** — The mirror no longer retries files Google can't preview forever (57% of the error log): a missing preview counts as "none" once the original is in R2. *Mirror at delivery*: watched folders in `/admin#mirror` enrol new gallery folders every 15 min. Optional owner sign-in to Drive (`tools/google_oauth.py`, read-only) takes downloads past Google's anonymous per-file cap, falling back to the API key if it fails. Optional Telegram alerts for client errors, cap storms and crashes (throttled). A client's error box now links to the original Drive folder when LuxSync itself failed, and says to wait a few hours for Google's cap; a gallery that won't load links to it too. Tests run in GitHub Actions on every PR. Workers Logs on.
 - **v0.17.0 — 2026-11-24 (admin dashboard + error console)** — `/admin` is now a dashboard with *Health*, *Errors*, *Mirror* and *Downloads* sections. Every server error (each `LS-*` code, unhandled crashes, failed cron jobs) is saved to D1 `error_log` with its ref, route, gallery and details. Browsers also send the error report they show visitors (`POST /api/client-error`, rate-limited, validated, size-capped), so a client's screenshot can be matched by its ref. *Health* shows 24-hour totals, Google cap errors in the last hour, an errors-per-hour chart, codes with plain-English meanings, and the galleries not yet fully in R2. Old rows are pruned after `ERROR_LOG_DAYS` (30) by the cron run.
 - **v0.16.2 — 2026-11-23 (mirror fairness)** — About 25 old BNI galleries opened overnight all hit Google's per-file cap (`LS-DRV-FILE`). Each 5-minute run spent its whole 50-file budget re-failing the first files of one gallery, so a new gallery (Fatui, opened 09:18) was never copied, and a client's photo download from it hit the cap. Now never-copied galleries go first, 3 cap errors in a row park a gallery for 3 hours, and each pass starts at a random file.
