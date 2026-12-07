@@ -329,12 +329,14 @@ Summarised from commit history, most recent first. Versions follow `0.MINOR.PATC
 - **v0.2.0 — 2026-07-17 (frontend polish)** — Replaced CSS grid with true masonry layout; fixed single-column collapse regression; added sort dropdown; real folder name shown in the header; shareable gallery links replacing the old "New Link" button; moved the API key field from manual paste to env-backed config generated at build time.
 - **v0.1.0 — 2026-07-12 (initial app)** — Added LuxSync v3 gallery app, single-file `index.html` frontend, and initial project docs.
 
+<!-- tbj:license:start · managed by tbj-brand — edits inside are overwritten -->
 ## License
 
 This project is dual licensed.
 
-- Community Edition — [GNU Affero General Public License v3 (AGPLv3)](LICENSE). Free to use, modify, and self-host. If you distribute a modified version or run it as a network service, you must make the corresponding source available.
-- Commercial License — for organisations that want to embed, modify, or distribute this software without AGPLv3's obligations. See [COMMERCIAL-LICENSE.md](COMMERCIAL-LICENSE.md).
+- **Community Edition** — [GNU Affero General Public License v3 (AGPLv3)](LICENSE). Free to use, modify, and self-host. If you distribute a modified version or run it as a network service, you must make the corresponding source available.
+- **Commercial License** — for organisations that want to embed, modify, or distribute this software without AGPLv3's obligations. See [COMMERCIAL-LICENSE.md](COMMERCIAL-LICENSE.md).
+<!-- tbj:license:end -->
 
 ---
 
