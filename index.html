@@ -374,6 +374,18 @@ main{position:relative; z-index:1; max-width:1400px; margin:0 auto; padding:0 cl
   opacity:0; transition:opacity var(--dur-base) var(--ease-out);
 }
 .frame:hover .tag{opacity:1;}
+/* Video tiles: recording time bottom-left, length bottom-right, always shown.
+   The length chip makes way for the download button on hover. */
+.frame .vmeta{
+  position:absolute; bottom:8px;
+  font:500 11px/15px var(--font-mono); letter-spacing:0.02em; white-space:nowrap;
+  background:var(--chip); backdrop-filter:blur(4px);
+  color:var(--ink); padding:1px 5px; border-radius:var(--radius-sm);
+  pointer-events:none; transition:opacity var(--dur-base) var(--ease-out);
+}
+.frame .vmeta.when{left:8px; max-width:calc(100% - 72px); overflow:hidden; text-overflow:ellipsis;}
+.frame .vmeta.dur{right:8px;}
+.frame:hover .vmeta.dur{opacity:0;}
 .frame .dl{
   position:absolute; bottom:10px; right:10px;
   width:32px; height:32px; border-radius:var(--radius-md);
@@ -863,6 +875,27 @@ footer .footer-link:hover{text-decoration:underline;}
     return isNaN(d) ? null : d;
   }
 
+  // A YYYYMMDD[_-T]HHMMSS stamp in a camera filename, read as local time.
+  function parseNameTime(name){
+    const m = /(20\d{2})[-_]?(\d{2})[-_]?(\d{2})[-_T ]?(\d{2})[-_.]?(\d{2})[-_.]?(\d{2})/.exec(name || '');
+    if(!m) return null;
+    const d = new Date(+m[1], m[2]-1, +m[3], +m[4], +m[5], +m[6]);
+    return (isNaN(d) || d.getMonth() !== m[2]-1 || +m[4] > 23 || +m[5] > 59) ? null : d;
+  }
+  function earliestDate(a, b){
+    const ds = [a, b].map(v => new Date(v)).filter(d => !isNaN(d));
+    return ds.length ? new Date(Math.min(...ds)) : null;
+  }
+  const STAMP_FMT = new Intl.DateTimeFormat('en-GB', {day:'numeric', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit', hour12:false});
+  function formatStamp(d){ return (d && !isNaN(d)) ? STAMP_FMT.format(d) : ''; }
+  // 75000 -> "1:15", 3725000 -> "1:02:05" (YouTube style).
+  function formatDuration(ms){
+    const s = Math.round(ms / 1000);
+    if(!(s > 0)) return '';
+    const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), sec = String(s % 60).padStart(2, '0');
+    return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
+  }
+
   function getAspect(f){
     const meta = f.imageMediaMetadata || f.videoMediaMetadata;
     if(!meta || !meta.width || !meta.height) return 0.75;
@@ -874,7 +907,12 @@ footer .footer-link:hover{text-decoration:underline;}
   function buildPhotoObjects(files, provider){
     return files.map(f => {
       const isVideo = (f.mimeType || '').startsWith('video/');
-      const takenAt = parseExifTime(f.imageMediaMetadata && f.imageMediaMetadata.time) || new Date(f.createdTime);
+      // Videos rarely carry EXIF, and Drive's createdTime is the upload time,
+      // so try the camera's filename stamp (DJI_20261114193012…, VID_20261114_193012…)
+      // and otherwise the earlier of created/modified.
+      const takenAt = parseExifTime(f.imageMediaMetadata && f.imageMediaMetadata.time)
+        || (isVideo && (parseNameTime(f.name) || earliestDate(f.createdTime, f.modifiedTime)))
+        || new Date(f.createdTime);
       const modifiedAt = new Date(f.modifiedTime || f.createdTime);
       return {
         id: f.id,
@@ -895,7 +933,8 @@ footer .footer-link:hover{text-decoration:underline;}
         aspect: getAspect(f),
         exif: f.imageMediaMetadata || null,
         width: f.imageMediaMetadata && f.imageMediaMetadata.width,
-        height: f.imageMediaMetadata && f.imageMediaMetadata.height
+        height: f.imageMediaMetadata && f.imageMediaMetadata.height,
+        durationMs: isVideo ? Number(f.videoMediaMetadata && f.videoMediaMetadata.durationMillis) || 0 : 0
       };
     });
   }
@@ -1175,6 +1214,9 @@ footer .footer-link:hover{text-decoration:underline;}
         badge.className = 'play-overlay';
         badge.innerHTML = VIDEO_BADGE_SVG;
         frame.appendChild(badge);
+        const when = formatStamp(p.takenAt), dur = formatDuration(p.durationMs);
+        if(when) frame.appendChild(Object.assign(document.createElement('div'), {className: 'vmeta when', textContent: when}));
+        if(dur) frame.appendChild(Object.assign(document.createElement('div'), {className: 'vmeta dur', textContent: dur}));
       }
       frame.appendChild(tag);
       frame.appendChild(dl);

@@ -99,6 +99,7 @@ Built in v0.18.0 and off until these are set. You get a message when a client is
   - Tests in GitHub Actions.
   - Workers Logs on.
 - **2026-11-30, v0.18.1:** multi-part zips work with download managers (a client's FDM lost parts 2+ of T1022), and each part is named `(part N of M)`.
+- **2026-12-11, v0.19.0:** video tiles show recording time (bottom left) and length (bottom right). On `dev` until the next dev → main promotion.
 
 ## Open questions / not done
 

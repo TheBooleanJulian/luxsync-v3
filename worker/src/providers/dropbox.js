@@ -125,6 +125,8 @@ export async function listGallery(env, sourceId) {
       mimeType: video ? "video/*" : "image/*",
       folder: folderOf(entry),
       imageMediaMetadata: dims ? { width: dims.width, height: dims.height, time: toExifTime(media.time_taken) } : null,
+      // Same field name as Drive's, so the gallery reads one shape. Dropbox gives ms.
+      videoMediaMetadata: video && media.duration ? { durationMillis: media.duration } : null,
     });
   }
 
