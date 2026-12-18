@@ -27,6 +27,8 @@ import time
 import httpx
 from fastapi import HTTPException
 
+from providers.people import is_people_manifest, parse_people_manifest
+
 DROPBOX_APP_KEY = os.environ.get("DROPBOX_APP_KEY", "")
 DROPBOX_APP_SECRET = os.environ.get("DROPBOX_APP_SECRET", "")
 DROPBOX_REFRESH_TOKEN = os.environ.get("DROPBOX_REFRESH_TOKEN", "")
@@ -177,10 +179,15 @@ async def list_gallery(source_id: str) -> dict:
         entries.extend(data.get("entries", []))
 
     files = []
+    manifest_path = None
     for entry in entries:
         if entry.get(".tag") != "file":
             continue
         name = entry.get("name", "")
+        if is_people_manifest(name):
+            if manifest_path is None:
+                manifest_path = entry["path_lower"]
+            continue
         is_video = bool(_VIDEO_EXT_RE.search(name))
         if not is_video and not _IMAGE_EXT_RE.search(name):
             continue
@@ -207,7 +214,17 @@ async def list_gallery(source_id: str) -> dict:
     except HTTPException:
         pass
 
-    return {"name": folder_name, "files": files}
+    out = {"name": folder_name, "files": files}
+    if manifest_path:
+        try:
+            raw, _ = await _content_fetch("files/download", {"path": manifest_path})
+            if len(raw) <= 2_000_000:
+                people = parse_people_manifest(raw.decode("utf-8", "replace"))
+                if people:
+                    out["people"] = people
+        except Exception:  # noqa: BLE001 - keep serving the gallery if the manifest fails
+            pass
+    return out
 
 
 async def _get_thumbnail(file_ref: str, size: str) -> tuple[bytes, str]:
