@@ -12,3 +12,5 @@ data/
 
 # Production secrets (never commit)
 secrets/
+# Google Drive / Windows folder metadata, never commit
+desktop.ini

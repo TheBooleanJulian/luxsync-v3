@@ -14,6 +14,7 @@ import httpx
 from fastapi import HTTPException
 
 from errors import LuxError
+from providers.people import is_people_manifest, parse_people_manifest
 
 DRIVE_API_KEY = os.environ.get("DRIVE_API_KEY", "")
 DRIVE_ID_RE = re.compile(r"^[a-zA-Z0-9_-]{10,}$")
@@ -81,13 +82,10 @@ async def _list_children(parent_id: str) -> list[dict]:
     return all_files
 
 
-async def _collect_media(root_id: str) -> list[dict]:
-    """Walk the folder tree rooted at root_id, gathering every image/video
-    found — directly inside it or in any subfolder (galleries are often
-    organized as an event folder full of per-person/per-shoot subfolders
-    with no media of their own)."""
+async def _collect_tree(root_id: str) -> tuple[list[dict], str | None]:
+    """Walk the folder tree: gather image/video files and the first `_people.json` (BFS)."""
     media = []
-    # (folder id, subfolder names from the root down to it)
+    manifest_id = None
     queue = [(root_id, [])]
     visited = 0
     while queue and visited < MAX_FOLDERS:
@@ -96,16 +94,48 @@ async def _collect_media(root_id: str) -> list[dict]:
         for child in await _list_children(folder_id):
             if child.get("mimeType") == FOLDER_MIME:
                 queue.append((child["id"], path + [child.get("name") or "Untitled"]))
+            elif is_people_manifest(child.get("name")):
+                if manifest_id is None:
+                    manifest_id = child["id"]
             elif (child.get("mimeType") or "").startswith(("image/", "video/")):
                 child["folder"] = path
                 media.append(child)
+    return media, manifest_id
+
+
+async def _collect_media(root_id: str) -> list[dict]:
+    """Walk the folder tree rooted at root_id, gathering every image/video
+    found — directly inside it or in any subfolder (galleries are often
+    organized as an event folder full of per-person/per-shoot subfolders
+    with no media of their own)."""
+    media, _ = await _collect_tree(root_id)
     return media
+
+
+async def _fetch_people_manifest(file_id: str) -> list[dict]:
+    try:
+        async with httpx.AsyncClient(timeout=20) as client:
+            res = await client.get(
+                f"https://www.googleapis.com/drive/v3/files/{file_id}",
+                params={"alt": "media", "key": DRIVE_API_KEY},
+            )
+        if res.status_code != 200 or len(res.content) > 2_000_000:
+            return []
+        return parse_people_manifest(res.text)
+    except Exception:  # noqa: BLE001 - a bad manifest must never break the gallery
+        log.warning("Drive people manifest %s unreadable", file_id, exc_info=True)
+        return []
 
 
 async def list_gallery(source_id: str) -> dict:
     folder = await _drive_get(f"files/{source_id}", {"fields": "name"})
-    all_files = await _collect_media(source_id)
-    return {"name": folder.get("name") or "Gallery", "files": all_files}
+    all_files, manifest_id = await _collect_tree(source_id)
+    out = {"name": folder.get("name") or "Gallery", "files": all_files}
+    if manifest_id:
+        people = await _fetch_people_manifest(manifest_id)
+        if people:
+            out["people"] = people
+    return out
 
 
 # ---- quota protection ----

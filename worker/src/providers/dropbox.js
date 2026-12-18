@@ -5,6 +5,7 @@
 // Note: like the Python version this has not been exercised against a live
 // Dropbox app — test it against a real shared folder before relying on it.
 import { HttpError } from "../util.js";
+import { isPeopleManifest, parsePeopleManifest } from "../people.js";
 
 const URL_RE = /https?:\/\/(?:www\.)?dropbox\.com\/(?:scl\/fo|sh)\/\S+/i;
 const REF_RE = /^[A-Za-z0-9_-]+$/;
@@ -110,9 +111,11 @@ export async function listGallery(env, sourceId) {
   }
 
   const files = [];
+  let manifestPath = null;
   for (const entry of entries) {
     if (entry[".tag"] !== "file") continue;
     const name = entry.name || "";
+    if (isPeopleManifest(name)) { if (!manifestPath) manifestPath = entry.path_lower; continue; }
     const video = VIDEO_EXT_RE.test(name);
     if (!video && !IMAGE_EXT_RE.test(name)) continue;
     const media = entry.media_info?.metadata || {};
@@ -137,7 +140,23 @@ export async function listGallery(env, sourceId) {
   } catch (err) {
     if (!(err instanceof HttpError)) throw err;
   }
-  return { name: folderName, files };
+  const out = { name: folderName, files };
+  if (manifestPath) {
+    try {
+      const ref = makeFileRef(sharedUrl, manifestPath);
+      const res = await openDownload(env, ref);
+      if (res.status === 200) {
+        const length = Number(res.headers.get("content-length"));
+        if (!(length > 2_000_000)) {
+          const people = parsePeopleManifest(await res.text());
+          if (people.length) out.people = people;
+        }
+      }
+    } catch (err) {
+      console.warn(`Dropbox people manifest unreadable: ${err?.message || err}`);
+    }
+  }
+  return out;
 }
 
 async function getThumbnail(env, fileRef, size) {

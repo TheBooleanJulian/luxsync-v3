@@ -333,6 +333,20 @@ main{position:relative; z-index:1; max-width:1400px; margin:0 auto; padding:0 cl
 .folder-count{font:500 11.5px/16px var(--font-mono); letter-spacing:0.02em; color:var(--ink-muted); margin-top:2px;}
 .folder-count b{color:var(--ink); font-weight:500;}
 
+/* ---------- people (optional _people.json from Accurova Flow) ---------- */
+.people-bar{margin-bottom:var(--space-5); padding:var(--space-4); background:var(--surface); border:1px solid var(--line); border-radius:var(--radius-lg);}
+.people-head{display:flex; align-items:center; justify-content:space-between; gap:var(--space-3); margin-bottom:var(--space-3);}
+.people-title{font:600 11px/14px var(--font-display); letter-spacing:0.14em; text-transform:uppercase; color:var(--ink-muted);}
+.people-meta{font-size:11px; color:var(--ink-muted);}
+.people-list{display:flex; gap:var(--space-3); overflow-x:auto; padding:2px 2px 4px;}
+.person-chip{flex:0 0 auto; width:94px; display:flex; flex-direction:column; align-items:center; gap:6px; padding:0; background:none; border:0; color:var(--ink); font:inherit; cursor:pointer;}
+.person-chip__face{position:relative; width:78px; height:78px; border-radius:50%; overflow:hidden; background:var(--surface-raised); border:2px solid var(--line); display:grid; place-items:center; font:600 11px/14px var(--font-mono); color:var(--ink-muted); transition:border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);}
+.person-chip:hover .person-chip__face{border-color:var(--line-strong);}
+.person-chip.is-active .person-chip__face{border-color:var(--cyan-ink); box-shadow:var(--glow-cyan);}
+.person-chip__face img{position:absolute; max-width:none; display:block;}
+.person-chip__name{font:500 12px/16px var(--font-sans); max-width:94px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+.person-chip__count{font:500 10.5px/14px var(--font-mono); color:var(--ink-muted);}
+
 /* ---------- gallery grid ---------- */
 .grid{position:relative;}
 .frame{
@@ -662,6 +676,11 @@ footer .footer-link:hover{text-decoration:underline;}
     <div class="help">Hover over a photo and click the circle in the top-right corner to select it for a zipped download. Hold Shift and click a second photo to select everything in between.</div>
   </section>
 
+  <section class="people-bar" id="peopleBar" style="display:none;" aria-label="People">
+    <div class="people-head"><span class="people-title">People</span><span class="people-meta mono" id="peopleCount"></span></div>
+    <div class="people-list" id="peopleList"></div>
+  </section>
+
   <nav class="folder-nav" id="folderNav" aria-label="Folders" style="display:none;">
     <div class="crumbs" id="crumbs"></div>
     <div class="folders" id="folders"></div>
@@ -783,7 +802,9 @@ footer .footer-link:hover{text-decoration:underline;}
 
   // ---------- state ----------
   let allPhotos = [];     // every file in the gallery, sorted: { id, name, folder, thumb, full, downloadUrl, takenAt, modifiedAt }
-  let photos = [];        // what the grid/lightbox currently shows: allPhotos, or one folder's files in folder view
+  let photos = [];        // what the grid/lightbox currently shows: allPhotos, or one folder's / person's files
+  let people = [];        // optional face groups from Accurova Flow's _people.json: { name, photos, cover }
+  let activePerson = -1;  // index in people, or -1 for everyone
   let viewMode = 'grid';  // 'grid' (everything, flat) | 'folders' (browse subfolders)
   let currentPath = [];   // folder view: subfolder names from the gallery root
   let pendingView = null; // { mode, path } from a share link
@@ -815,6 +836,9 @@ footer .footer-link:hover{text-decoration:underline;}
     colsToggleBtn: document.getElementById('colsToggleBtn'),
     viewToggleBtn: document.getElementById('viewToggleBtn'),
     folderNav: document.getElementById('folderNav'),
+    peopleBar: document.getElementById('peopleBar'),
+    peopleList: document.getElementById('peopleList'),
+    peopleCount: document.getElementById('peopleCount'),
     crumbs: document.getElementById('crumbs'),
     folders: document.getElementById('folders'),
     grid: document.getElementById('grid'),
@@ -864,7 +888,77 @@ footer .footer-link:hover{text-decoration:underline;}
     if(!res.ok){
       throw new Error(data.detail || 'Request failed');
     }
-    return data; // { provider, source, name, files }
+    return data; // { provider, source, name, files, people? }
+  }
+
+  // ---------- people filter (optional _people.json in the gallery folder) ----------
+  function personName(person, index){
+    const n = person && typeof person.name === 'string' ? person.name.trim() : '';
+    return n || `Person ${index + 1}`;
+  }
+
+  function photoForCover(person){
+    if(!person || !person.cover || !person.cover.file) return null;
+    return allPhotos.find(p => p.name === person.cover.file) || null;
+  }
+
+  function renderPeople(){
+    const has = people.length > 0;
+    els.peopleBar.style.display = has ? '' : 'none';
+    if(!has){ els.peopleList.innerHTML = ''; els.peopleCount.textContent = ''; return; }
+    const active = activePerson >= 0 ? people[activePerson] : null;
+    els.peopleCount.textContent = `${people.length} group${people.length === 1 ? '' : 's'}`
+      + (active ? ` · showing ${personName(active, activePerson)}` : ' · tap a face to filter');
+    els.peopleList.innerHTML = '';
+    people.forEach((person, i)=>{
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'person-chip' + (activePerson === i ? ' is-active' : '');
+      chip.title = activePerson === i ? 'Show everyone' : `Show photos with ${personName(person, i)}`;
+      const face = document.createElement('span');
+      face.className = 'person-chip__face';
+      const photo = photoForCover(person);
+      if(photo){
+        const img = document.createElement('img');
+        img.loading = 'lazy';
+        img.alt = '';
+        img.src = photo.thumb;
+        const cover = person.cover;
+        if(cover && photo.width && photo.height){
+          // Crop the face box into the round chip: scale the thumbnail so the face
+          // fills ~80% of the circle, then centre it.
+          const ratio = photo.height / photo.width;
+          const scale = 0.8 / Math.max(cover.w, cover.h * ratio);
+          const wc = scale * 100, hc = wc * ratio;
+          const cx = cover.x + cover.w / 2, cy = cover.y + cover.h / 2;
+          img.style.width = `${wc}%`;
+          img.style.height = `${hc}%`;
+          img.style.left = `${50 - wc * cx}%`;
+          img.style.top = `${50 - hc * cy}%`;
+        } else {
+          img.style.width = '100%'; img.style.height = '100%'; img.style.objectFit = 'cover';
+        }
+        let tries = 0;
+        img.onerror = ()=>{
+          if(tries >= 6){ face.textContent = personName(person, i).slice(0, 2); return; }
+          const n = ++tries;
+          setTimeout(()=>{ img.src = `${photo.thumb}?retry=${n}`; }, 1500 * 2 ** (n - 1) + Math.random()*500);
+        };
+        face.appendChild(img);
+      } else {
+        face.textContent = personName(person, i).slice(0, 2);
+      }
+      const name = Object.assign(document.createElement('span'), { className: 'person-chip__name', textContent: personName(person, i) });
+      const count = Object.assign(document.createElement('span'), { className: 'person-chip__count',
+        textContent: `${person.photos.length} photo${person.photos.length === 1 ? '' : 's'}` });
+      chip.append(face, name, count);
+      chip.addEventListener('click', ()=>{
+        activePerson = activePerson === i ? -1 : i;
+        lastSelectedIndex = null;
+        applyView();
+      });
+      els.peopleList.appendChild(chip);
+    });
   }
 
   function parseExifTime(t){
@@ -1127,12 +1221,19 @@ footer .footer-link:hover{text-decoration:underline;}
     els.folderNav.style.display = 'block';
   }
 
-  // Decide what the grid shows (all files, or one folder's) and re-render.
+  // Decide what the grid shows (all files, one folder's, or one person's) and re-render.
   function applyView(){
     const hasFolders = allPhotos.some(p=> p.folder.length);
-    els.viewToggleBtn.style.display = hasFolders ? '' : 'none';
+    if(activePerson >= people.length) activePerson = -1;
+    const person = activePerson >= 0 ? people[activePerson] : null;
+    els.viewToggleBtn.style.display = (hasFolders && !person) ? '' : 'none';
     if(!hasFolders) viewMode = 'grid';
-    if(viewMode === 'folders'){
+    if(person){
+      // A person filter always applies across the whole gallery, even from Folder View.
+      const wanted = new Set(person.photos || []);
+      photos = allPhotos.filter(p => wanted.has(p.name) || wanted.has([...p.folder, p.name].join('/')));
+      els.folderNav.style.display = 'none';
+    } else if(viewMode === 'folders'){
       const tree = buildTree(allPhotos);
       let node = nodeAt(tree, currentPath);
       if(!node){ currentPath = []; node = tree; } // folder vanished on refresh
@@ -1143,6 +1244,7 @@ footer .footer-link:hover{text-decoration:underline;}
       els.folderNav.style.display = 'none';
     }
     els.viewToggleBtn.textContent = viewMode === 'folders' ? 'Grid View' : 'Folder View';
+    renderPeople();
     lastSelectedIndex = null;
     renderGrid();
   }
@@ -1895,6 +1997,8 @@ footer .footer-link:hover{text-decoration:underline;}
       pendingSort = null;
       els.sortSelect.value = currentSort;
       allPhotos = sortPhotos(buildPhotoObjects(data.files, currentProvider), currentSort);
+      people = Array.isArray(data.people) ? data.people : [];
+      activePerson = -1;
       viewMode = (pendingView && pendingView.mode === 'folders') ? 'folders' : 'grid';
       currentPath = (pendingView && pendingView.path) || [];
       pendingView = null;
@@ -1912,6 +2016,9 @@ footer .footer-link:hover{text-decoration:underline;}
         : ((/\/folders\/([a-zA-Z0-9_-]{10,})/.exec(rawUrl) || [])[1] || null);
       pendingSourceRef = null;
       pendingView = null;
+      people = [];
+      activePerson = -1;
+      els.peopleBar.style.display = 'none';
       els.setup.style.display = 'flex';
       els.galleryHead.style.display = 'none';
       els.folderNav.style.display = 'none';
@@ -1932,6 +2039,8 @@ footer .footer-link:hover{text-decoration:underline;}
       const data = await fetchGallery({ provider: currentProvider, source: currentSourceId, refresh: true });
       const before = allPhotos.length;
       allPhotos = sortPhotos(buildPhotoObjects(data.files, currentProvider), currentSort);
+      people = Array.isArray(data.people) ? data.people : [];
+      if(activePerson >= people.length) activePerson = -1;
       els.photoCount.innerHTML = `<b>${allPhotos.length}</b> frames`;
       els.downloadAllBtn.disabled = allPhotos.length === 0;
       selectedIds = new Set();
