@@ -8,6 +8,7 @@
 //   getThumb(env, ref) / getFull(env, ref) -> {bytes, contentType}
 //   openDownload(env, ref, range?) -> upstream Response (200/206) with a body stream
 import { HttpError, LuxError, sleep } from "../util.js";
+import { isPeopleManifest, parsePeopleManifest } from "../people.js";
 
 const DRIVE_ID_RE = /^[a-zA-Z0-9_-]{10,}$/;
 const URL_PATTERNS = [/\/folders\/([a-zA-Z0-9_-]{10,})/, /[?&]id=([a-zA-Z0-9_-]{10,})/];
@@ -106,6 +107,7 @@ async function listChildren(env, parentId) {
  * or in any subfolder (galleries are often per-person subfolders). */
 async function collectMedia(env, rootId) {
   const media = [];
+  let peopleManifest = null;   // first `_people.json` found, shallowest first (BFS)
   // Each entry carries `path`: subfolder names from the root down to it (folder view).
   const queue = [{ id: rootId, path: [] }];
   let visited = 0;
@@ -115,10 +117,25 @@ async function collectMedia(env, rootId) {
     for (const child of await listChildren(env, id)) {
       const mime = child.mimeType || "";
       if (mime === FOLDER_MIME) queue.push({ id: child.id, path: [...path, child.name || "Untitled"] });
+      else if (isPeopleManifest(child.name)) { if (!peopleManifest) peopleManifest = child.id; }
       else if (mime.startsWith("image/") || mime.startsWith("video/")) media.push({ ...child, folder: path });
     }
   }
-  return media;
+  return { media, peopleManifestId: peopleManifest };
+}
+
+async function fetchPeopleManifest(env, fileId) {
+  try {
+    const res = await openDownload(env, fileId);
+    if (res.status !== 200) { await res.body?.cancel(); return []; }
+    const length = Number(res.headers.get("content-length"));
+    if (length > 2_000_000) { await res.body?.cancel(); return []; }
+    const text = await res.text();
+    return parsePeopleManifest(text);
+  } catch (err) {
+    console.warn(`Drive people manifest ${fileId} unreadable: ${err?.message || err}`);
+    return [];
+  }
 }
 
 /** Folders directly inside a watched folder, for mirror-at-delivery (mirror.js runWatch). */
@@ -142,8 +159,13 @@ export async function folderName(env, id) {
 
 export async function listGallery(env, sourceId) {
   const folder = await driveGet(env, `files/${sourceId}`, { fields: "name" });
-  const files = await collectMedia(env, sourceId);
-  return { name: folder.name || "Gallery", files };
+  const { media: files, peopleManifestId } = await collectMedia(env, sourceId);
+  const out = { name: folder.name || "Gallery", files };
+  if (peopleManifestId) {
+    const people = await fetchPeopleManifest(env, peopleManifestId);
+    if (people.length) out.people = people;
+  }
+  return out;
 }
 
 // ---- quota protection ----
