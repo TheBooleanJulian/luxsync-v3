@@ -246,7 +246,8 @@ header.top::after{content:""; position:absolute; left:0; right:0; bottom:0; heig
 .dl-menu-wrap{position:relative; display:inline-flex;}
 .dl-menu{
   position:absolute; top:calc(100% + var(--space-2)); right:0; z-index:60;
-  min-width:248px; padding:6px; display:flex; flex-direction:column; gap:2px;
+  min-width:min(248px, calc(100vw - 16px)); max-width:calc(100vw - 16px);
+  padding:6px; display:flex; flex-direction:column; gap:2px;
   background:var(--surface-raised); border:1px solid var(--line-strong); border-radius:var(--radius-lg);
   box-shadow:var(--elevation);
 }
@@ -1921,9 +1922,25 @@ footer .footer-link:hover{text-decoration:underline;}
     els.downloadMenuBtn.setAttribute('aria-expanded', 'false');
     if(focusButton) els.downloadMenuBtn.focus();
   }
+  // Keep the menu inside the viewport. CSS right-aligns it to the download
+  // icon, but the theme button sits to that icon's right, so on a phone a
+  // right-aligned 248px menu runs off the left edge (v0.23.0 bug).
+  function placeDownloadMenu(){
+    const wrap = els.downloadMenuBtn.parentElement;
+    const menu = els.downloadMenu;
+    if(!wrap || menu.hidden) return;
+    const wr = wrap.getBoundingClientRect();
+    const mw = menu.offsetWidth;
+    const vw = document.documentElement.clientWidth;
+    const margin = 8;
+    const left = Math.max(margin, Math.min(wr.right - mw, Math.max(margin, vw - mw - margin)));
+    menu.style.left = `${Math.round(left - wr.left)}px`;
+    menu.style.right = 'auto';
+  }
   function openDownloadMenu(){
     updateSelectionUI();   // counts may have changed since the menu was built
     els.downloadMenu.hidden = false;
+    placeDownloadMenu();
     els.downloadMenuBtn.setAttribute('aria-expanded', 'true');
     const first = els.downloadMenu.querySelector('.dl-menu-item:not(:disabled)');
     if(first) first.focus();
@@ -1955,6 +1972,7 @@ footer .footer-link:hover{text-decoration:underline;}
   document.addEventListener('keydown', (e)=>{
     if(e.key === 'Escape' && !els.downloadMenu.hidden) closeDownloadMenu(true);
   });
+  window.addEventListener('resize', placeDownloadMenu, { passive: true });
 
   // Transient status pill (bottom centre) for icon-only header feedback:
   // refresh results and "link copied" have no text button to speak through.
