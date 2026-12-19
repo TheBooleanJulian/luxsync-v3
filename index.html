@@ -230,6 +230,46 @@ header.top::after{content:""; position:absolute; left:0; right:0; bottom:0; heig
 .btn.lg{height:var(--control-lg); padding:0 var(--space-5);}
 .btn:disabled, .btn:disabled:hover{color:var(--ink-faint); border-color:var(--line); background:transparent; box-shadow:none; cursor:not-allowed;}
 
+/* ---------- header icon buttons + download menu ---------- */
+.icon-btn{width:var(--control-md); padding:0; flex:0 0 auto; position:relative;}
+.icon-btn svg{width:17px; height:17px; fill:none; stroke:currentColor; stroke-linecap:round; stroke-linejoin:round;}
+.icon-btn.is-busy svg{animation:iconSpin .9s linear infinite;}
+.icon-btn.is-done{border-color:var(--success); color:var(--success);}
+@keyframes iconSpin{to{transform:rotate(360deg);}}
+.dl-badge{
+  position:absolute; top:-7px; right:-7px; min-width:19px; height:19px; padding:0 5px;
+  display:inline-flex; align-items:center; justify-content:center;
+  border-radius:var(--radius-pill); background:var(--success); color:var(--bg);
+  font:600 10.5px/19px var(--font-mono); box-shadow:0 1px 6px rgba(0,0,0,.35);
+}
+.dl-badge[hidden]{display:none;}
+.dl-menu-wrap{position:relative; display:inline-flex;}
+.dl-menu{
+  position:absolute; top:calc(100% + var(--space-2)); right:0; z-index:60;
+  min-width:248px; padding:6px; display:flex; flex-direction:column; gap:2px;
+  background:var(--surface-raised); border:1px solid var(--line-strong); border-radius:var(--radius-lg);
+  box-shadow:var(--elevation);
+}
+.dl-menu[hidden]{display:none;}
+.dl-menu-item{
+  display:flex; align-items:center; justify-content:space-between; gap:var(--space-4);
+  min-height:44px; padding:var(--space-2) var(--space-3); text-align:left;
+  background:transparent; border:none; border-radius:var(--radius-md); color:var(--ink);
+  font:600 12px/16px var(--font-display); letter-spacing:.10em; text-transform:uppercase; cursor:pointer;
+}
+.dl-menu-item:hover:not(:disabled), .dl-menu-item:focus-visible:not(:disabled){background:var(--cyan-tint); color:var(--cyan-ink);}
+.dl-menu-item:disabled{color:var(--ink-faint); cursor:not-allowed;}
+.dl-menu-count{
+  flex:0 0 auto; padding:2px 8px; border-radius:var(--radius-pill);
+  background:var(--surface-overlay); color:var(--ink-muted);
+  font:500 11px/16px var(--font-mono); letter-spacing:.02em; text-transform:none; margin:0;
+}
+.dl-menu .mono{font-size:11px; color:inherit; margin:0;}
+.dl-menu-note{
+  padding:var(--space-2) var(--space-3) var(--space-1); margin:0;
+  border-top:1px solid var(--line); color:var(--ink-muted); font-size:11.5px; line-height:16px;
+}
+
 main{position:relative; z-index:1; max-width:1400px; margin:0 auto; padding:0 clamp(16px,4vw,56px) 100px;}
 
 /* ---------- setup screen ---------- */
@@ -659,10 +699,16 @@ footer .footer-link:hover{text-decoration:underline;}
     <div class="top-actions">
       <div class="meta-row" id="metaRow" style="display:none;">
         <span class="mono" id="photoCount">— frames</span>
-        <button class="btn" id="downloadSelectedBtn" disabled>Download Selected</button>
-        <button class="btn" id="refreshBtn" title="Re-check the folder for new photos">Refresh</button>
-        <button class="btn" id="shareBtn">Share</button>
-        <button class="btn primary" id="downloadAllBtn">Download All</button>
+        <button class="btn icon-btn" id="refreshBtn" type="button" title="Re-check the folder for new photos" aria-label="Refresh — re-check the folder for new photos"><svg viewBox="0 0 24 24" stroke-width="1.8"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></button>
+        <button class="btn icon-btn" id="shareBtn" type="button" title="Share this gallery" aria-label="Share this gallery"><svg viewBox="0 0 24 24" stroke-width="1.8"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg></button>
+        <div class="dl-menu-wrap">
+          <button class="btn primary icon-btn" id="downloadMenuBtn" type="button" title="Download" aria-label="Download options" aria-haspopup="menu" aria-expanded="false" aria-controls="downloadMenu"><svg viewBox="0 0 24 24" stroke-width="1.8"><path d="M12 3v12"/><polyline points="7 11 12 16 17 11"/><line x1="5" y1="20" x2="19" y2="20"/></svg><span class="dl-badge" id="downloadBadge" hidden>0</span></button>
+          <div class="dl-menu" id="downloadMenu" role="menu" aria-label="Download options" hidden>
+            <button class="dl-menu-item" id="downloadSelectedBtn" type="button" role="menuitem" disabled><span>Download selected</span><span class="dl-menu-count mono" id="downloadSelectedCount">0</span></button>
+            <button class="dl-menu-item" id="downloadAllBtn" type="button" role="menuitem"><span>Download all</span><span class="dl-menu-count mono" id="downloadAllCount">0 frames</span></button>
+            <p class="dl-menu-note" id="downloadMenuNote">Tap the grey circle on photos to choose specific frames.</p>
+          </div>
+        </div>
       </div>
       <button class="btn ghost" id="themeBtn" type="button" title="Switch light / dark theme">Light</button>
     </div>
@@ -863,9 +909,15 @@ footer .footer-link:hover{text-decoration:underline;}
     metaRow: document.getElementById('metaRow'),
     photoCount: document.getElementById('photoCount'),
     downloadSelectedBtn: document.getElementById('downloadSelectedBtn'),
+    downloadSelectedCount: document.getElementById('downloadSelectedCount'),
     shareBtn: document.getElementById('shareBtn'),
     refreshBtn: document.getElementById('refreshBtn'),
     downloadAllBtn: document.getElementById('downloadAllBtn'),
+    downloadAllCount: document.getElementById('downloadAllCount'),
+    downloadMenuBtn: document.getElementById('downloadMenuBtn'),
+    downloadMenu: document.getElementById('downloadMenu'),
+    downloadBadge: document.getElementById('downloadBadge'),
+    downloadMenuNote: document.getElementById('downloadMenuNote'),
     galleryHead: document.getElementById('galleryHead'),
     galleryTitle: document.getElementById('galleryTitle'),
     sortSelect: document.getElementById('sortSelect'),
@@ -1846,8 +1898,80 @@ footer .footer-link:hover{text-decoration:underline;}
 
   function updateSelectionUI(){
     const n = selectedIds.size;
-    els.downloadSelectedBtn.textContent = n > 0 ? `Download Selected (${n})` : 'Download Selected';
+    const total = allPhotos.length;
     els.downloadSelectedBtn.disabled = n === 0;
+    els.downloadSelectedCount.textContent = String(n);
+    els.downloadAllBtn.disabled = total === 0;
+    els.downloadAllCount.textContent = `${total} frame${total === 1 ? '' : 's'}`;
+    els.downloadMenuBtn.disabled = total === 0;
+    els.downloadMenuBtn.setAttribute('aria-label', n
+      ? `Download options — ${n} selected of ${total} frames`
+      : `Download options — ${total} frames`);
+    els.downloadBadge.hidden = n === 0;
+    els.downloadBadge.textContent = n > 99 ? '99+' : String(n);
+    els.downloadMenuNote.hidden = n > 0;   // the tip only matters with nothing selected
+  }
+
+  // ---------- header download menu ----------
+  // The header action bar is icons only; the download icon opens this menu so
+  // "selected" (with its live count) and "all" share one compact button.
+  function closeDownloadMenu(focusButton = false){
+    if(els.downloadMenu.hidden) return;
+    els.downloadMenu.hidden = true;
+    els.downloadMenuBtn.setAttribute('aria-expanded', 'false');
+    if(focusButton) els.downloadMenuBtn.focus();
+  }
+  function openDownloadMenu(){
+    updateSelectionUI();   // counts may have changed since the menu was built
+    els.downloadMenu.hidden = false;
+    els.downloadMenuBtn.setAttribute('aria-expanded', 'true');
+    const first = els.downloadMenu.querySelector('.dl-menu-item:not(:disabled)');
+    if(first) first.focus();
+  }
+  function toggleDownloadMenu(){
+    if(els.downloadMenu.hidden) openDownloadMenu();
+    else closeDownloadMenu();
+  }
+  els.downloadMenuBtn.addEventListener('click', (e)=>{ e.stopPropagation(); toggleDownloadMenu(); });
+  els.downloadSelectedBtn.addEventListener('click', ()=>{ closeDownloadMenu(); downloadSelected(); });
+  els.downloadAllBtn.addEventListener('click', ()=>{ closeDownloadMenu(); downloadAll(); });
+  els.downloadMenu.addEventListener('keydown', (e)=>{
+    if(e.key === 'Tab'){ closeDownloadMenu(); return; }
+    if(!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+    const items = [...els.downloadMenu.querySelectorAll('.dl-menu-item:not(:disabled)')];
+    if(!items.length) return;
+    e.preventDefault();
+    const i = items.indexOf(document.activeElement);
+    let next;
+    if(e.key === 'Home') next = items[0];
+    else if(e.key === 'End') next = items[items.length - 1];
+    else if(e.key === 'ArrowDown') next = items[(i + 1) % items.length] || items[0];
+    else next = items[(i - 1 + items.length) % items.length] || items[0];
+    next.focus();
+  });
+  document.addEventListener('click', (e)=>{
+    if(!els.downloadMenu.hidden && !e.target.closest('.dl-menu-wrap')) closeDownloadMenu();
+  });
+  document.addEventListener('keydown', (e)=>{
+    if(e.key === 'Escape' && !els.downloadMenu.hidden) closeDownloadMenu(true);
+  });
+
+  // Transient status pill (bottom centre) for icon-only header feedback:
+  // refresh results and "link copied" have no text button to speak through.
+  let headHintTimer = null;
+  function showHeadHint(msg){
+    let hint = document.getElementById('headHint');
+    if(!hint){
+      hint = document.createElement('div');
+      hint.id = 'headHint';
+      hint.className = 'preview-hint';
+      hint.setAttribute('role', 'status');
+      document.body.appendChild(hint);
+    }
+    hint.textContent = msg;
+    hint.classList.add('show');
+    clearTimeout(headHintTimer);
+    headHintTimer = setTimeout(()=> hint.classList.remove('show'), 2600);
   }
 
   // z: { list, v, kind, part, total, parts, rows? }. part is 0-based, total the
@@ -2137,9 +2261,13 @@ footer .footer-link:hover{text-decoration:underline;}
 
   els.refreshBtn.addEventListener('click', async ()=>{
     if(!currentSourceId) return;
-    const original = els.refreshBtn.textContent;
-    els.refreshBtn.disabled = true;
-    els.refreshBtn.textContent = 'Checking…';
+    const btn = els.refreshBtn;
+    const originalLabel = btn.getAttribute('aria-label');
+    btn.disabled = true;
+    btn.classList.add('is-busy');   // icon spins while checking (no text label to update)
+    btn.setAttribute('aria-label', 'Checking for new photos…');
+    showHeadHint('Checking for new photos…');
+    let result = 'Refresh failed';
     try {
       const data = await fetchGallery({ provider: currentProvider, source: currentSourceId, refresh: true });
       const before = allPhotos.length;
@@ -2147,16 +2275,18 @@ footer .footer-link:hover{text-decoration:underline;}
       people = Array.isArray(data.people) ? data.people : [];
       if(activePerson >= people.length) activePerson = -1;
       els.photoCount.innerHTML = `<b>${allPhotos.length}</b> frames`;
-      els.downloadAllBtn.disabled = allPhotos.length === 0;
       selectedIds = new Set();
       updateSelectionUI();
       applyView(); // stays in the open folder if it still exists
-      els.refreshBtn.textContent = allPhotos.length === before ? 'No new photos' : `+${allPhotos.length - before} photos`;
+      result = allPhotos.length === before ? 'No new photos' : `+${allPhotos.length - before} photos`;
     } catch(err){
-      els.refreshBtn.textContent = 'Failed';
+      result = 'Refresh failed';
     } finally {
-      els.refreshBtn.disabled = false;
-      setTimeout(()=>{ els.refreshBtn.textContent = original; }, 2200);
+      btn.disabled = false;
+      btn.classList.remove('is-busy');
+      btn.setAttribute('aria-label', result);
+      showHeadHint(result);
+      setTimeout(()=>{ btn.setAttribute('aria-label', originalLabel); }, 2200);
     }
   });
 
@@ -2172,19 +2302,21 @@ footer .footer-link:hover{text-decoration:underline;}
       currentPath.forEach(seg=> url.searchParams.append('path', seg)); // repeated: names may contain "/"
     }
     const shareUrl = url.toString();
-    const original = els.shareBtn.textContent;
+    const originalLabel = els.shareBtn.getAttribute('aria-label');
     try {
       await navigator.clipboard.writeText(shareUrl);
-      els.shareBtn.textContent = 'Link copied!';
+      els.shareBtn.classList.add('is-done');
+      els.shareBtn.setAttribute('aria-label', 'Link copied!');
+      showHeadHint('Link copied!');
     } catch(err){
       window.prompt('Copy this link:', shareUrl);
     } finally {
-      setTimeout(()=>{ els.shareBtn.textContent = original; }, 1800);
+      setTimeout(()=>{
+        els.shareBtn.classList.remove('is-done');
+        els.shareBtn.setAttribute('aria-label', originalLabel);
+      }, 1800);
     }
   });
-
-  els.downloadAllBtn.addEventListener('click', downloadAll);
-  els.downloadSelectedBtn.addEventListener('click', downloadSelected);
 
   // ---------- auto-load from a shared link ----------
   (function initFromUrl(){
