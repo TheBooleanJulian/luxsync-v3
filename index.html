@@ -347,6 +347,15 @@ main{position:relative; z-index:1; max-width:1400px; margin:0 auto; padding:0 cl
 .person-chip__name{font:500 12px/16px var(--font-sans); max-width:94px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
 .person-chip__count{font:500 10.5px/14px var(--font-mono); color:var(--ink-muted);}
 
+/* ---------- preview protection ----------
+   Images in the page are downscaled previews (600px tiles, Drive 2200px /
+   Dropbox 2048px lightbox), never the deliverable. Stop long-press, right-click
+   and drag from quietly saving one as if it were the original; the Download
+   buttons fetch the original file from /api/download instead. */
+.frame img, .folder-cover img, .person-chip__face img, .lb-stage img{
+  pointer-events:none; -webkit-user-drag:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none;
+}
+
 /* ---------- gallery grid ---------- */
 .grid{position:relative;}
 .frame{
@@ -456,6 +465,12 @@ main{position:relative; z-index:1; max-width:1400px; margin:0 auto; padding:0 cl
 }
 .lb-stage img{object-fit:contain; opacity:0; transition:opacity var(--dur-slow) var(--ease-out);}
 .lb-stage img.loaded{opacity:1;}
+.lb-preview-badge{
+  position:absolute; top:20px; left:50%; transform:translateX(-50%); z-index:2;
+  padding:4px 10px; border-radius:var(--radius-pill); border:1px solid var(--line);
+  background:var(--chip); color:var(--ink-muted); pointer-events:none; white-space:nowrap;
+  font-size:11px; line-height:16px; letter-spacing:0.06em; text-transform:uppercase;
+}
 .lb-nav{
   position:absolute; top:0; bottom:0; width:90px;
   display:flex; align-items:center; justify-content:center;
@@ -466,7 +481,7 @@ main{position:relative; z-index:1; max-width:1400px; margin:0 auto; padding:0 cl
 .lb-nav.prev{left:0;} .lb-nav.next{right:0;}
 .lb-nav svg{width:26px; height:26px; stroke:currentColor;}
 .lb-bar{
-  width:100%; display:flex; align-items:center; justify-content:space-between; gap:var(--space-4);
+  width:100%; display:flex; align-items:center; justify-content:space-between; gap:var(--space-4); flex-wrap:wrap;
   padding:var(--space-4) clamp(16px,4vw,56px); border-top:1px solid var(--line); background:var(--surface);
 }
 .lb-bar .mono{font-size:11.5px; line-height:16px; font-weight:500; color:var(--ink-muted); letter-spacing:0.02em;}
@@ -476,7 +491,18 @@ main{position:relative; z-index:1; max-width:1400px; margin:0 auto; padding:0 cl
 .lb-bar .lb-filename{color:var(--ink); font-size:13px;}
 .lb-meta{display:flex; align-items:center; gap:var(--space-2); flex-wrap:wrap;}
 #lbExif:not(:empty)::before{content:"·"; margin-right:var(--space-2);}
+.lb-original{font:500 11.5px/16px var(--font-mono); letter-spacing:0.02em; color:var(--ink-muted); margin-top:var(--space-1);}
 .lb-actions{display:flex; gap:var(--space-2); flex-shrink:0;}
+
+/* Transient hint when someone tries to right-click / drag-save a preview. */
+.preview-hint{
+  position:fixed; left:50%; bottom:24px; transform:translate(-50%, 8px); z-index:300;
+  max-width:calc(100vw - 32px); padding:var(--space-2) var(--space-4);
+  background:var(--surface-raised); border:1px solid var(--line-strong); border-radius:var(--radius-pill);
+  color:var(--ink); font-size:12.5px; line-height:18px; box-shadow:var(--elevation); text-align:center;
+  opacity:0; pointer-events:none; transition:opacity var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out);
+}
+.preview-hint.show{opacity:1; transform:translate(-50%, 0);}
 .lb-close{
   position:absolute; top:18px; right:clamp(16px,4vw,56px);
   background:transparent; border:none; color:var(--ink-muted); cursor:pointer; z-index:5; border-radius:var(--radius-sm);
@@ -673,7 +699,7 @@ footer .footer-link:hover{text-decoration:underline;}
         </select></span>
       </div>
     </div>
-    <div class="help">Hover over a photo and click the circle in the top-right corner to select it for a zipped download. Hold Shift and click a second photo to select everything in between.</div>
+    <div class="help">Hover over a photo and click the circle in the top-right corner to select it for a zipped download. Hold Shift and click a second photo to select everything in between. The grid and lightbox show previews — use Download for the full-resolution originals.</div>
   </section>
 
   <section class="people-bar" id="peopleBar" style="display:none;" aria-label="People">
@@ -711,6 +737,7 @@ footer .footer-link:hover{text-decoration:underline;}
   <button class="lb-close" id="lbClose"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round"><line x1="5" y1="5" x2="19" y2="19"/><line x1="19" y1="5" x2="5" y2="19"/></svg></button>
   <div class="lb-stage">
     <button class="lb-nav prev" id="lbPrev"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg></button>
+    <span class="lb-preview-badge mono" id="lbPreviewBadge">Preview · Download for full resolution</span>
     <img id="lbImg" alt="">
     <video id="lbVideo" controls playsinline style="display:none"></video>
     <button class="lb-nav next" id="lbNext"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg></button>
@@ -722,9 +749,10 @@ footer .footer-link:hover{text-decoration:underline;}
         <span class="mono" id="lbCounter"><b>01</b> / 24</span>
         <span class="mono" id="lbExif"></span>
       </div>
+      <div class="lb-original" id="lbOriginal"></div>
     </div>
     <div class="lb-actions">
-      <button class="btn" id="lbDownload">Download</button>
+      <button class="btn primary" id="lbDownload">Download original</button>
     </div>
   </div>
 </div>
@@ -852,6 +880,8 @@ footer .footer-link:hover{text-decoration:underline;}
     lbFilename: document.getElementById('lbFilename'),
     lbCounter: document.getElementById('lbCounter'),
     lbExif: document.getElementById('lbExif'),
+    lbOriginal: document.getElementById('lbOriginal'),
+    lbPreviewBadge: document.getElementById('lbPreviewBadge'),
     lbDownload: document.getElementById('lbDownload'),
     reviewToast: document.getElementById('reviewToast'),
     reviewToastClose: document.getElementById('reviewToastClose'),
@@ -1011,6 +1041,7 @@ footer .footer-link:hover{text-decoration:underline;}
       return {
         id: f.id,
         name: f.name,
+        size: Number(f.size) || 0,   // original file size in bytes (0 if the listing has none)
         // Subfolder names from the gallery root; [] when the file sits in the
         // root (or the listing predates folder support, e.g. a cached one).
         folder: Array.isArray(f.folder) ? f.folder : [],
@@ -1019,7 +1050,9 @@ footer .footer-link:hover{text-decoration:underline;}
         // thumbnail for video files too, so this is fetched the same way
         // as a photo thumb — no ffmpeg needed.
         thumb: `/api/thumb/${provider}/${f.id}`,
-        full: isVideo ? null : `/api/full/${provider}/${f.id}`,
+        // The lightbox uses a downscaled preview (never the original); ?name=
+        // lets the server label it "PREVIEW - <name>" if the browser saves it.
+        full: isVideo ? null : `/api/full/${provider}/${f.id}?name=${encodeURIComponent(f.name)}`,
         streamUrl: isVideo ? `/api/stream/${provider}/${f.id}?name=${encodeURIComponent(f.name)}` : null,
         downloadUrl: `/api/download/${provider}/${f.id}?name=${encodeURIComponent(f.name)}`,
         takenAt,
@@ -1301,6 +1334,7 @@ footer .footer-link:hover{text-decoration:underline;}
 
       const dl = document.createElement('div');
       dl.className = 'dl';
+      dl.title = originalSummary(p) ? `${downloadLabel(p)} (${originalSummary(p)})` : downloadLabel(p);
       dl.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><polyline points="7 11 12 16 17 11"/><line x1="5" y1="20" x2="19" y2="20"/></svg>';
       dl.addEventListener('click', (e)=>{ e.stopPropagation(); triggerDownload(p); });
 
@@ -1891,6 +1925,17 @@ footer .footer-link:hover{text-decoration:underline;}
     return parts.join(' · ');
   }
 
+  // The lightbox shows a downscaled preview (Drive 2200px wide, Dropbox 2048px);
+  // the original comes from /api/download. Label it so clients know what they
+  // are looking at and what Download original will give them.
+  function originalSummary(p){
+    const parts = [];
+    if(p.width && p.height) parts.push(`${p.width}×${p.height}`);
+    if(p.size) parts.push(fmtBytes(p.size));
+    return parts.join(' · ');
+  }
+  function downloadLabel(p){ return p.isVideo ? 'Download video' : 'Download original'; }
+
   // ---------- lightbox ----------
   function openLightbox(idx){
     currentIndex = idx;
@@ -1923,6 +1968,11 @@ footer .footer-link:hover{text-decoration:underline;}
     els.lbFilename.textContent = (viewMode === 'grid' && p.folder.length) ? `${p.folder.join(' / ')} / ${p.name}` : p.name;
     els.lbCounter.innerHTML = `<b>${String(currentIndex+1).padStart(2,'0')}</b> / ${photos.length}`;
     els.lbExif.textContent = p.isVideo ? '' : formatExif(p);
+    els.lbPreviewBadge.hidden = p.isVideo;
+    els.lbDownload.textContent = downloadLabel(p);
+    const summary = originalSummary(p);
+    els.lbOriginal.textContent = summary ? `Original file: ${summary}` : '';
+    els.lbOriginal.hidden = !summary;
   }
   function navLightbox(dir){
     currentIndex = (currentIndex + dir + photos.length) % photos.length;
@@ -1952,6 +2002,40 @@ footer .footer-link:hover{text-decoration:underline;}
   els.lbClose.addEventListener('click', closeLightbox);
   els.lbDownload.addEventListener('click', ()=> triggerDownload(photos[currentIndex]));
   els.lightbox.addEventListener('click', (e)=>{ if(e.target === els.lightbox) closeLightbox(); });
+
+  // ---------- preview save guard ----------
+  // The images on the page are previews; a right-click "Save image as" (or a
+  // drag) should not hand a client a downscaled file thinking it's the
+  // deliverable. CSS already disables long-press/drag-save; explain the
+  // right-click block so nobody thinks the page is broken.
+  let previewHintTimer = null;
+  function showPreviewHint(){
+    let hint = document.getElementById('previewHint');
+    if(!hint){
+      hint = document.createElement('div');
+      hint.id = 'previewHint';
+      hint.className = 'preview-hint';
+      hint.setAttribute('role', 'status');
+      document.body.appendChild(hint);
+    }
+    hint.textContent = "That's a preview — use Download for the full-resolution original.";
+    hint.classList.add('show');
+    clearTimeout(previewHintTimer);
+    previewHintTimer = setTimeout(()=> hint.classList.remove('show'), 2600);
+  }
+  document.addEventListener('contextmenu', (e)=>{
+    const t = e.target instanceof Element ? e.target : null;
+    if(!t) return;
+    const inThumb = t.closest('.frame, .folder-tile, .person-chip');
+    const p = photos[currentIndex];
+    const inPhotoLightbox = els.lightbox.classList.contains('open') && p && !p.isVideo && t.closest('.lb-stage') && !t.closest('button');
+    if(!inThumb && !inPhotoLightbox) return;
+    e.preventDefault();
+    showPreviewHint();
+  });
+  document.addEventListener('dragstart', (e)=>{
+    if(e.target instanceof HTMLImageElement) e.preventDefault();
+  });
 
   document.addEventListener('keydown', (e)=>{
     if(!els.lightbox.classList.contains('open')) return;

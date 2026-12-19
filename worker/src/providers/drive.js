@@ -89,7 +89,7 @@ async function driveGet(env, path, params, { owner = false } = {}) {
 }
 
 async function listChildren(env, parentId) {
-  const fields = "nextPageToken,files(id,name,imageMediaMetadata,videoMediaMetadata,createdTime,modifiedTime,mimeType)";
+  const fields = "nextPageToken,files(id,name,size,imageMediaMetadata,videoMediaMetadata,createdTime,modifiedTime,mimeType)";
   const q = `'${parentId}' in parents and trashed = false`;
   const all = [];
   let pageToken = "";
