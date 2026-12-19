@@ -9,7 +9,7 @@ test("drive listGallery tags each file with its subfolder path", async () => {
   // root -> a.jpg, Alice/ -> b.jpg, Alice/Ceremony/ -> c.mp4, notes.txt (skipped)
   const tree = {
     rootfolder01: [
-      { id: "file_a_0001", name: "a.jpg", mimeType: "image/jpeg" },
+      { id: "file_a_0001", name: "a.jpg", size: "10485760", mimeType: "image/jpeg" },
       { id: "alicefolder", name: "Alice", mimeType: FOLDER },
       { id: "file_txt_01", name: "notes.txt", mimeType: "text/plain" },
     ],
@@ -31,6 +31,8 @@ test("drive listGallery tags each file with its subfolder path", async () => {
     assert.equal(name, "Wedding");
     const byId = Object.fromEntries(files.map((f) => [f.id, f.folder]));
     assert.deepEqual(byId, { file_a_0001: [], file_b_0001: ["Alice"], file_c_0001: ["Alice", "Ceremony"] });
+    // Original size is listed so the gallery can show "Download original (10.5 MB)".
+    assert.equal(files.find((f) => f.id === "file_a_0001").size, "10485760");
   } finally {
     globalThis.fetch = realFetch;
   }

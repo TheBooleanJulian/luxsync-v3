@@ -123,6 +123,7 @@ export async function listGallery(env, sourceId) {
     files.push({
       id: makeFileRef(sharedUrl, entry.path_lower),
       name,
+      size: entry.size || 0,
       createdTime: entry.client_modified,
       modifiedTime: entry.server_modified,
       mimeType: video ? "video/*" : "image/*",

@@ -6,7 +6,7 @@
 
 **A premium, dependency-free photo gallery that turns any public Google Drive or Dropbox folder into a scrollable, previewable, downloadable client gallery.**
 
-![Version](https://img.shields.io/badge/version-0.20.0-00E5FF)
+![Version](https://img.shields.io/badge/version-0.21.0-00E5FF)
 ![Python](https://img.shields.io/badge/-Python-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/-FastAPI-009688?logo=fastapi&logoColor=white)
 ![Zeabur](https://img.shields.io/badge/-Zeabur-6C5CE7)
@@ -300,6 +300,7 @@ lists the failed files, and a `_MISSING_FILES.txt` inside the zip names them wit
 
 Summarised from commit history, most recent first. Versions follow `0.MINOR.PATCH` — MINOR for new features/architecture changes, PATCH for fixes.
 
+- **v0.21.0 — 2026-12-19 (previews vs originals)** — Clients twice saved the lightbox preview thinking it was the deliverable: `/api/full` is Drive's 2200px-wide (Dropbox 2048px) preview, and mobile long-press / desktop right-click quietly saved it under an opaque name. Gallery images now ignore long-press/drag and block right-click save with a brief "that's a preview — use Download" hint; the lightbox carries a **Preview** badge, labels the original's dimensions and file size (Drive/Dropbox listings now include `size`), and its button is **Download original**. `/api/full` responses also send `Content-Disposition: inline; filename="PREVIEW - <name>"`, so a browser save is named as a preview. Downloads and zips still stream the original from `/api/download` / the R2 mirror.
 - **v0.20.0 — 2026-12-18 (People filter from Accurova Flow)** — Optional `_people.json` manifest written by Accurova Flow beside a gallery folder is read by the Drive and Dropbox providers (Worker and FastAPI), sanitised and returned as `people` from `/api/gallery`. `index.html` shows a People strip with face-cropped cards; clicking one filters the grid, unnamed groups fall back to "Person N". Corrupt/absent manifests are ignored, so existing galleries are unaffected.
 - **v0.19.0 — 2026-12-11 (video tiles)** — Video thumbnails show when the clip was recorded (bottom left) and how long it runs (bottom right), YouTube-style. The time comes from the camera's filename stamp (`DJI_20261114193012…`, `VID_20261114_193012…`), else the earlier of the file's created and modified times, since Drive's created time is the upload time; "Date taken" sorting uses it too. The length comes from Drive's `videoMediaMetadata.durationMillis`; the Dropbox provider now passes Dropbox's video duration in the same field. A chip is left out when the value is unknown (e.g. Drive hasn't processed the video yet). Photos are unchanged.
 - **v0.18.1 — 2026-11-30 (download managers)** — Multi-part zips work with download managers (Free Download Manager, IDM). They re-request a download themselves and dropped the zip form's POST body, so parts 2+ failed with a server crash. `POST /api/download-zip` now saves the file list as a 24-hour ticket in D1 (`zip_tickets`, pruned by the cron) and redirects to `GET /api/zip/<ticket>/<name>.zip`, which can be requested again. Each part of a big gallery has its own name, `<gallery> (part 2 of 3).zip`, so parts no longer overwrite each other. A zip request with no file list gets a clear 400 instead of `LS-UNHANDLED`.
