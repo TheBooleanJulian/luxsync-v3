@@ -369,7 +369,7 @@ main{position:relative; z-index:1; max-width:1400px; margin:0 auto; padding:0 cl
 }
 .frame.in{opacity:1; transform:translateY(0);}
 .frame:hover{border-color:var(--line-strong);}
-.frame.selected{border-color:var(--cyan-ink); box-shadow:0 0 0 1px var(--cyan-ink);}
+.frame.selected{border-color:var(--success); box-shadow:0 0 0 1px var(--success), 0 0 22px color-mix(in srgb, var(--success) 22%, transparent);}
 /* aspect-ratio is set per image from the file's metadata, so a tile keeps the
    shape the masonry layout reserved while its thumbnail loads or retries. */
 .frame img{
@@ -388,52 +388,60 @@ main{position:relative; z-index:1; max-width:1400px; margin:0 auto; padding:0 cl
   display:flex; align-items:center; justify-content:center; pointer-events:none;
 }
 .frame .play-overlay svg{width:22px; height:22px; stroke:var(--ink);}
+/* Photo number: bottom-left, always shown (video tiles show time/length there
+   instead, so they get no number chip). */
 .frame .tag{
-  position:absolute; top:10px; left:10px;
-  font:500 11.5px/16px var(--font-mono); letter-spacing:0.02em;
+  position:absolute; bottom:10px; left:10px; pointer-events:none;
+  font:500 11px/16px var(--font-mono); letter-spacing:0.02em; white-space:nowrap;
   background:var(--chip); backdrop-filter:blur(4px);
-  color:var(--ink); padding:2px 6px; border-radius:var(--radius-sm);
+  color:var(--ink); padding:2px 7px; border-radius:var(--radius-sm);
   border:1px solid var(--line);
-  opacity:0; transition:opacity var(--dur-base) var(--ease-out);
 }
-.frame:hover .tag{opacity:1;}
-/* Video tiles: recording time bottom-left, length bottom-right, always shown.
-   The length chip makes way for the download button on hover. */
+/* Video tiles: recording time bottom-left, length bottom-right, always shown. */
 .frame .vmeta{
-  position:absolute; bottom:8px;
-  font:500 11px/15px var(--font-mono); letter-spacing:0.02em; white-space:nowrap;
+  position:absolute; bottom:10px;
+  font:500 11px/16px var(--font-mono); letter-spacing:0.02em; white-space:nowrap;
   background:var(--chip); backdrop-filter:blur(4px);
-  color:var(--ink); padding:1px 5px; border-radius:var(--radius-sm);
-  pointer-events:none; transition:opacity var(--dur-base) var(--ease-out);
+  color:var(--ink); padding:2px 7px; border-radius:var(--radius-sm);
+  border:1px solid var(--line);
+  pointer-events:none;
 }
-.frame .vmeta.when{left:8px; max-width:calc(100% - 72px); overflow:hidden; text-overflow:ellipsis;}
-.frame .vmeta.dur{right:8px;}
-.frame:hover .vmeta.dur{opacity:0;}
+.frame .vmeta.when{left:10px; max-width:calc(100% - 84px); overflow:hidden; text-overflow:ellipsis;}
+.frame .vmeta.dur{right:10px;}
+/* Tile controls are real buttons: 28px visual, 44px tap target via ::before.
+   Download is top-left, select is top-right; touch devices see both always,
+   desktop shows them on hover/focus (selected state always shows its check). */
 .frame .dl{
-  position:absolute; bottom:10px; right:10px;
-  width:32px; height:32px; border-radius:var(--radius-md);
+  position:absolute; top:10px; left:10px;
+  width:28px; height:28px; padding:0; border-radius:var(--radius-pill);
   background:var(--chip); backdrop-filter:blur(4px);
-  border:1px solid var(--line-strong);
+  border:1px solid var(--line-strong); color:var(--ink); cursor:pointer;
   display:flex; align-items:center; justify-content:center;
-  opacity:0; transition:opacity var(--dur-base) var(--ease-out), border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+  opacity:0; transition:opacity var(--dur-base) var(--ease-out), border-color var(--dur-fast) var(--ease-out),
+             color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
 }
-.frame:hover .dl{opacity:1;}
-.frame .dl:hover{border-color:var(--cyan-ink); box-shadow:var(--glow-cyan);}
-.frame .dl svg{width:16px; height:16px; stroke:var(--ink);}
-.frame .dl:hover svg{stroke:var(--cyan-ink);}
 .frame .select{
   position:absolute; top:10px; right:10px;
-  width:22px; height:22px; border-radius:var(--radius-pill);
+  width:28px; height:28px; padding:0; border-radius:var(--radius-pill);
   background:var(--chip); backdrop-filter:blur(4px);
-  border:1px solid var(--line-strong);
+  border:1.5px solid var(--line-strong); color:var(--ink); cursor:pointer;
   display:flex; align-items:center; justify-content:center;
-  opacity:0; transition:opacity var(--dur-base) var(--ease-out), border-color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
+  opacity:0; transition:opacity var(--dur-base) var(--ease-out), border-color var(--dur-fast) var(--ease-out),
+             background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
 }
-.frame:hover .select, .frame.selected .select{opacity:1;}
-.frame .select:hover{border-color:var(--cyan-ink);}
-.frame.selected .select{background:var(--cyan); border-color:var(--cyan-ink);}
-.frame .select svg{width:12px; height:12px; stroke:var(--ink); opacity:0; transition:opacity var(--dur-fast) var(--ease-out);}
-.frame.selected .select svg{opacity:1; stroke:var(--on-accent);}
+.frame .dl::before, .frame .select::before{content:""; position:absolute; inset:-8px;}
+.frame:hover .dl, .frame:focus-within .dl,
+.frame:hover .select, .frame:focus-within .select, .frame.selected .select{opacity:1;}
+.frame .dl:hover, .frame .dl:focus-visible{border-color:var(--cyan-ink); color:var(--cyan-ink); box-shadow:var(--glow-cyan);}
+.frame .dl svg{width:15px; height:15px; stroke:currentColor; stroke-width:1.8;}
+.frame .select:hover{border-color:var(--line-strong); color:var(--ink);}
+.frame.selected .select{background:var(--success); border-color:var(--success); color:var(--bg);}
+.frame .select svg{width:14px; height:14px; stroke:currentColor; stroke-width:2; opacity:.38; transition:opacity var(--dur-fast) var(--ease-out), stroke-width var(--dur-fast) var(--ease-out);}
+.frame .select:hover svg{opacity:.7;}
+.frame.selected .select svg{opacity:1; stroke-width:2.8;}
+@media (hover: none), (pointer: coarse){
+  .frame .dl, .frame .select{opacity:1;}
+}
 
 .skeleton{
   position:absolute; top:0; left:0; border-radius:var(--radius-md);
@@ -1332,17 +1340,23 @@ footer .footer-link:hover{text-decoration:underline;}
       tag.className = 'tag mono';
       tag.textContent = String(idx+1).padStart(3,'0');
 
-      const dl = document.createElement('div');
+      const dl = document.createElement('button');
+      dl.type = 'button';
       dl.className = 'dl';
       dl.title = originalSummary(p) ? `${downloadLabel(p)} (${originalSummary(p)})` : downloadLabel(p);
+      dl.setAttribute('aria-label', dl.title);
       dl.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><polyline points="7 11 12 16 17 11"/><line x1="5" y1="20" x2="19" y2="20"/></svg>';
       dl.addEventListener('click', (e)=>{ e.stopPropagation(); triggerDownload(p); });
 
-      const select = document.createElement('div');
+      const select = document.createElement('button');
+      select.type = 'button';
       select.className = 'select';
+      select.setAttribute('aria-label', `Select ${p.name}`);
+      const isSelected = selectedIds.has(p.id);
+      select.setAttribute('aria-pressed', String(isSelected));
       select.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
       select.addEventListener('click', (e)=>{ e.stopPropagation(); toggleSelected(p.id, frame, idx, e.shiftKey); });
-      if(selectedIds.has(p.id)) frame.classList.add('selected');
+      if(isSelected) frame.classList.add('selected');
 
       frame.appendChild(media);
       if(p.isVideo){
@@ -1353,8 +1367,9 @@ footer .footer-link:hover{text-decoration:underline;}
         const when = formatStamp(p.takenAt), dur = formatDuration(p.durationMs);
         if(when) frame.appendChild(Object.assign(document.createElement('div'), {className: 'vmeta when', textContent: when}));
         if(dur) frame.appendChild(Object.assign(document.createElement('div'), {className: 'vmeta dur', textContent: dur}));
+      } else {
+        frame.appendChild(tag);
       }
-      frame.appendChild(tag);
       frame.appendChild(dl);
       frame.appendChild(select);
       frame.addEventListener('click', ()=> openLightbox(idx));
@@ -1801,12 +1816,18 @@ footer .footer-link:hover{text-decoration:underline;}
   }
 
   // ---------- selection + zip download ----------
+  function setFrameSelected(frame, on){
+    frame.classList.toggle('selected', on);
+    const btn = frame.querySelector('.select');
+    if(btn) btn.setAttribute('aria-pressed', String(on));
+  }
+
   function toggleSelected(id, frame, idx, shiftKey){
     if(shiftKey && lastSelectedIndex !== null){
       selectRange(lastSelectedIndex, idx);
     } else {
-      if(selectedIds.has(id)){ selectedIds.delete(id); frame.classList.remove('selected'); }
-      else { selectedIds.add(id); frame.classList.add('selected'); }
+      if(selectedIds.has(id)){ selectedIds.delete(id); setFrameSelected(frame, false); }
+      else { selectedIds.add(id); setFrameSelected(frame, true); }
       lastSelectedIndex = idx;
     }
     updateSelectionUI();
@@ -1819,7 +1840,7 @@ footer .footer-link:hover{text-decoration:underline;}
     lastSelectedIndex = toIdx;
     els.grid.querySelectorAll('.frame').forEach(el=>{
       const i = Number(el.dataset.index);
-      if(i >= start && i <= end) el.classList.add('selected');
+      if(i >= start && i <= end) setFrameSelected(el, true);
     });
   }
 
