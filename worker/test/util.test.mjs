@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { HttpError, contentDisposition, dedupeNames, isVideo, normalizeEmail, requireAdmin, resumeRange, sanitizeZipName } from "../src/util.js";
+import { HttpError, contentDisposition, dedupeNames, inlineDisposition, isVideo, normalizeEmail, requireAdmin, resumeRange, sanitizeZipName } from "../src/util.js";
 
 test("normalizeEmail", () => {
   assert.equal(normalizeEmail(" Foo@Bar.COM "), "foo@bar.com");
@@ -12,6 +12,12 @@ test("contentDisposition survives non-latin-1 names (curly apostrophe regression
   assert.match(h, /^attachment; filename="Julian_s Shoot _ caf_\.zip"; filename\*=UTF-8''Julian%E2%80%99s%20Shoot%20%E2%80%94%20caf%C3%A9\.zip$/);
   assert.ok(/^[\x20-\x7e]*$/.test(h), "header must be plain ASCII");
   assert.ok(!contentDisposition('a"b\r\nc').includes("\n"));
+});
+
+test("inlineDisposition labels a preview filename while still displaying inline", () => {
+  const h = inlineDisposition("PREVIEW - Julian\u2019s caf\u00e9.jpg");
+  assert.match(h, /^inline; filename="PREVIEW - Julian_s caf_\.jpg"; filename\*=UTF-8''PREVIEW%20-%20Julian%E2%80%99s%20caf%C3%A9\.jpg$/);
+  assert.ok(/^[\x20-\x7e]*$/.test(h), "header must be plain ASCII");
 });
 
 test("dedupeNames", () => {

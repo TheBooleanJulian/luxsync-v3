@@ -136,6 +136,14 @@ export function contentDisposition(filename) {
   return `attachment; filename="${fallback}"; filename*=UTF-8''${encodeRfc5987(clean)}`;
 }
 
+/** Content-Disposition for the downscaled lightbox preview: displays inline,
+ * but a browser "Save image as" suggests a filename that says PREVIEW. */
+export function inlineDisposition(filename) {
+  const clean = String(filename).replace(/[\r\n"\\]/g, "");
+  const fallback = clean.replace(/[^\x20-\x7e]/g, "_");
+  return `inline; filename="${fallback}"; filename*=UTF-8''${encodeRfc5987(clean)}`;
+}
+
 function encodeRfc5987(s) {
   return encodeURIComponent(s).replace(/['()*]/g, (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase());
 }

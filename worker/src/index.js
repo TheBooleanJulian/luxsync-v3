@@ -19,8 +19,8 @@ import * as dropbox from "./providers/dropbox.js";
 import { generatorToStream, zipStream } from "./zip.js";
 import { loadTicket, pruneTickets, saveTicket } from "./ziptickets.js";
 import {
-  HttpError, LuxError, annotateError, clientIp, contentDisposition, dedupeNames, describe, guessType, isVideo, json,
-  recordError, requireAdmin, requireEmail, resumeRange, sanitizeZipName, sleep,
+  HttpError, LuxError, annotateError, clientIp, contentDisposition, dedupeNames, describe, guessType, inlineDisposition,
+  isVideo, json, recordError, requireAdmin, requireEmail, resumeRange, sanitizeZipName, sleep,
 } from "./util.js";
 import adminHtml from "../../admin.html";
 
@@ -95,17 +95,33 @@ async function getGallery(request, env, ctx) {
 // ---------- thumbnails / full images ----------
 async function serveImage(request, env, providerName, fileRef, kind) {
   await limit(env, request, kind === "thumb" ? "THUMB" : "FULL");
+  const url = new URL(request.url);
   const provider = getProvider(providerName);
   provider.validateRef(fileRef);
   const key = `${providerName}/${kind}/${fileRef}`;
 
+  // /api/full is the lightbox's downscaled preview (Drive 2200px wide, Dropbox
+  // 2048px), not the original. If a visitor saves it via the browser, name it
+  // clearly as a preview rather than leaving an opaque file ID.
+  const previewHeaders = kind === "full"
+    ? { "Content-Disposition": inlineDisposition(previewName(url)) }
+    : {};
   const hit = await cache.getObject(env, key);
   if (hit) {
-    return new Response(hit.body, { headers: { "Content-Type": hit.httpMetadata?.contentType || "image/jpeg", "Cache-Control": IMMUTABLE } });
+    return new Response(hit.body, {
+      headers: { "Content-Type": hit.httpMetadata?.contentType || "image/jpeg", "Cache-Control": IMMUTABLE, ...previewHeaders },
+    });
   }
   const { bytes, contentType } = await (kind === "thumb" ? provider.getThumb : provider.getFull)(env, fileRef);
   await cache.putObject(env, key, bytes, contentType);
-  return new Response(bytes, { headers: { "Content-Type": contentType, "Cache-Control": IMMUTABLE } });
+  return new Response(bytes, { headers: { "Content-Type": contentType, "Cache-Control": IMMUTABLE, ...previewHeaders } });
+}
+
+/** "PREVIEW - <original name>" from ?name=, or a generic preview filename. */
+function previewName(url) {
+  const raw = url.searchParams.get("name") || "";
+  const name = raw.split(/[\\/]/).pop().trim();
+  return name ? `PREVIEW - ${name}` : "LuxSync-preview.jpg";
 }
 
 // ---------- video streaming ----------
