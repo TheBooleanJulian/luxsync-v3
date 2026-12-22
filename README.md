@@ -187,9 +187,9 @@ Differences from the Python app to know about: Drive request pacing is per Worke
 
 ## Screenshots
 
-![LuxSync banner](assets/luxsync%20banner%20v3.png)
+![Home page with a field for a shared Drive or Dropbox folder link](docs/screenshots/home.png)
 
-_Full gallery/lightbox screenshots coming soon — the image above is the project's current banner art._
+![LuxSync banner](assets/luxsync%20banner%20v3.png)
 
 ## Project Structure
 
