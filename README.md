@@ -6,7 +6,7 @@
 
 **A premium, dependency-free photo gallery that turns any public Google Drive or Dropbox folder into a scrollable, previewable, downloadable client gallery.**
 
-![Version](https://img.shields.io/badge/version-0.23.3-00E5FF)
+![Version](https://img.shields.io/badge/version-0.23.4-00E5FF)
 ![Python](https://img.shields.io/badge/-Python-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/-FastAPI-009688?logo=fastapi&logoColor=white)
 ![Zeabur](https://img.shields.io/badge/-Zeabur-6C5CE7)
@@ -44,7 +44,7 @@ The reasons for v1 are inferred from its commit history; none were recorded at t
 - **Sort dropdown** — reorder the gallery on the fly
 - **Lightbox preview** — click any photo for a full-size overlay with filename and EXIF (dimensions, camera, focal length, aperture, shutter speed, ISO where the source provides it)
 - **Multi-select zip download** — click to select individual photos, or select one and Shift-click another to select the whole range in between; stream a zip built on the fly via `stream-zip`, named after the gallery, with nothing buffered in memory or on disk
-- **Download All** — zips the entire gallery the same way. Over 200 files, or more than 512 MB, it comes as several zips: the first starts right away and each later part gets its own *Download part N of M* button in the panel, because mobile browsers block a second zip that isn't started by a tap
+- **Download All** — zips the entire gallery the same way. Over 200 files, or more than 1 GB, it comes as several zips: the first starts right away and each later part gets its own *Download part N of M* button in the panel, because mobile browsers block a second zip that isn't started by a tap
 - **Single-file download** — selecting exactly one photo skips the zip and streams the original directly
 - **Per-IP rate limiting** — every route is independently limited via `slowapi`; one heavy visitor degrades gracefully without burning API quota for everyone
 - **Shareable gallery links** — provider + source id encoded in the URL so a gallery view is directly linkable (old Drive-only `?folder=` links still work)
@@ -300,6 +300,7 @@ lists the failed files, and a `_MISSING_FILES.txt` inside the zip names them wit
 
 Summarised from commit history, most recent first. Versions follow `0.MINOR.PATCH` — MINOR for new features/architecture changes, PATCH for fixes.
 
+- **v0.23.4 - 2026-12-28 (1 GB zip parts)** - The part cap goes from 512 MB to 1 GB (`MAX_ZIP_BYTES`), so a gallery of this size comes as fewer, larger zips. A dropped part is still restarted from its first byte, so a 1 GB part costs more to redo than a 512 MB one.
 - **v0.23.3 - 2026-12-28 (fuller zip parts)** - v0.23.2 closed a part as soon as the next photo didn't fit, so mixed sizes left many parts half empty (a 2.5 GB gallery came as 15 parts, several under 50 MB). Parts are now packed first-fit: each photo goes in the first part with room, so parts fill up and fewer are needed. Files can be out of gallery order across parts; each part still names itself `(part N of M)`.
 - **v0.23.2 - 2026-12-28 (zip parts by size)** - Large Download All zips failed partway in download managers (FDM stopped at 2 GB parts and could not resume them). Each part now also closes at 512 MB (`static/zip-parts.js`, `MAX_ZIP_BYTES`), so a restart costs far less. The zip response says `Accept-Ranges: none`, so managers restart the part instead of asking for a range the zip cannot give. An expired or unknown zip link is logged as `LS-ZIP-GONE` in `/admin#errors`. Plan and expected test outcomes: `docs/plans/2026-12-28-zip-part-size.md`.
 - **v0.23.1 - 2026-12-19 (download menu position)** — The v0.23.0 download menu was right-aligned to its icon, but the theme button sits to the icon's right, so on phones the 248px menu ran off the left edge of the screen. The menu is now clamped inside the viewport when it opens (and re-clamped on resize), with `max-width: calc(100vw - 16px)` as a backstop.
