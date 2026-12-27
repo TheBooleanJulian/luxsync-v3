@@ -2050,9 +2050,9 @@ footer .footer-link:hover{text-decoration:underline;}
   }
 
   const MAX_ZIP_FILES = 200;
-  // Parts also close at this size: 200 RAW files can be ~2 GB, and a dropped
+  // Parts also stay under this size: 200 RAW files can be ~2 GB, and a dropped
   // part can only be started again from its first byte (see static/zip-parts.js).
-  const MAX_ZIP_BYTES = 512 * 1024 * 1024;
+  const MAX_ZIP_BYTES = 1024 * 1024 * 1024;
 
   // Download All is always the whole gallery, whichever folder is open.
   function downloadAll(){

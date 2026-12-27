@@ -55,12 +55,12 @@ test("files with no known size count as zero bytes, so only the file cap applies
 });
 
 test("a realistic gallery of 15 MB RAW files, 129 long, stays within the cap", () => {
-  // 34 × 15 MiB = 510 MiB fits; 35 would be 525 MiB. So 34 + 34 + 34 + 27.
+  // Production cap is 1 GiB: 68 × 15 MiB = 1020 MiB fits; 69 would be 1035 MiB. So 68 + 61.
   const list = photos(Array(129).fill(15 * MiB));
-  const parts = splitZipParts(list, 200, 512 * MiB);
-  assert.ok(sizesOf(parts).every((s) => s <= 512 * MiB));
+  const parts = splitZipParts(list, 200, 1024 * MiB);
+  assert.ok(sizesOf(parts).every((s) => s <= 1024 * MiB));
   assert.deepEqual(ids(parts), list.map((p) => p.id).sort());
-  assert.deepEqual(parts.map((p) => p.length), [34, 34, 34, 27]);
+  assert.deepEqual(parts.map((p) => p.length), [68, 61]);
 });
 
 test("a mixed gallery packs tightly: no part is left under half full while others are still open", () => {
