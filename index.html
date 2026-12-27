@@ -858,6 +858,7 @@ footer .footer-link:hover{text-decoration:underline;}
   </div>
 </div>
 
+<script src="/static/zip-parts.js"></script>
 <script>
 (function(){
   'use strict';
@@ -2049,6 +2050,9 @@ footer .footer-link:hover{text-decoration:underline;}
   }
 
   const MAX_ZIP_FILES = 200;
+  // Parts also close at this size: 200 RAW files can be ~2 GB, and a dropped
+  // part can only be started again from its first byte (see static/zip-parts.js).
+  const MAX_ZIP_BYTES = 512 * 1024 * 1024;
 
   // Download All is always the whole gallery, whichever folder is open.
   function downloadAll(){
@@ -2062,9 +2066,10 @@ footer .footer-link:hover{text-decoration:underline;}
   // Over MAX_ZIP_FILES the gallery comes as several zips. Only the first starts
   // now (this tap); the rest wait in the panel for a tap each (see dlParts).
   function runDownloadAll(v){
-    const parts = Math.ceil(allPhotos.length / MAX_ZIP_FILES);
+    const groups = splitZipParts(allPhotos, MAX_ZIP_FILES, MAX_ZIP_BYTES);
+    const parts = groups.length;
     for(let i=0;i<parts;i++){
-      const z = { list: allPhotos.slice(i * MAX_ZIP_FILES, (i+1) * MAX_ZIP_FILES), v, kind: 'all', part: i, total: allPhotos.length, parts };
+      const z = { list: groups[i], v, kind: 'all', part: i, total: allPhotos.length, parts };
       if(i === 0) downloadAsZip(z);
       else dlParts.push({ ...z, rows: dlAddRows(z.list.map(p=> p.name)) });
     }

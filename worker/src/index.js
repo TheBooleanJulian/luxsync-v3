@@ -273,7 +273,10 @@ async function startZip(request, env) {
 async function downloadZip(request, env, ctx, ticketId) {
   await limit(env, request, "ZIP");
   const ticket = await loadTicket(env, ticketId);
-  if (!ticket) throw new HttpError(410, "This download link has expired. Go back to the gallery and download again.");
+  if (!ticket) {
+    recordError({ code: "LS-ZIP-GONE", ref: ticketId.slice(0, 8), status: 410, context: "zip link expired or unknown" });
+    throw new HttpError(410, "This download link has expired. Go back to the gallery and download again.");
+  }
   const { provider: providerName, refs, names, source, jobId, zipName } = ticket;
   const provider = getProvider(providerName);
 
@@ -371,7 +374,9 @@ async function downloadZip(request, env, ctx, ticketId) {
   }
 
   return new Response(generatorToStream(trackedZip()), {
-    headers: { "Content-Type": "application/zip", "Content-Disposition": contentDisposition(zipName), "Cache-Control": "no-store" },
+    // A zip is built on the fly, so it can't resume mid-file: say so, and a
+    // download manager restarts the part instead of sending a Range request.
+    headers: { "Content-Type": "application/zip", "Content-Disposition": contentDisposition(zipName), "Cache-Control": "no-store", "Accept-Ranges": "none" },
   });
 }
 
