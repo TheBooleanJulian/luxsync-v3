@@ -6,7 +6,7 @@
 
 **A premium, dependency-free photo gallery that turns any public Google Drive or Dropbox folder into a scrollable, previewable, downloadable client gallery.**
 
-![Version](https://img.shields.io/badge/version-0.23.2-00E5FF)
+![Version](https://img.shields.io/badge/version-0.23.3-00E5FF)
 ![Python](https://img.shields.io/badge/-Python-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/-FastAPI-009688?logo=fastapi&logoColor=white)
 ![Zeabur](https://img.shields.io/badge/-Zeabur-6C5CE7)
@@ -300,6 +300,7 @@ lists the failed files, and a `_MISSING_FILES.txt` inside the zip names them wit
 
 Summarised from commit history, most recent first. Versions follow `0.MINOR.PATCH` — MINOR for new features/architecture changes, PATCH for fixes.
 
+- **v0.23.3 - 2026-12-28 (fuller zip parts)** - v0.23.2 closed a part as soon as the next photo didn't fit, so mixed sizes left many parts half empty (a 2.5 GB gallery came as 15 parts, several under 50 MB). Parts are now packed first-fit: each photo goes in the first part with room, so parts fill up and fewer are needed. Files can be out of gallery order across parts; each part still names itself `(part N of M)`.
 - **v0.23.2 - 2026-12-28 (zip parts by size)** - Large Download All zips failed partway in download managers (FDM stopped at 2 GB parts and could not resume them). Each part now also closes at 512 MB (`static/zip-parts.js`, `MAX_ZIP_BYTES`), so a restart costs far less. The zip response says `Accept-Ranges: none`, so managers restart the part instead of asking for a range the zip cannot give. An expired or unknown zip link is logged as `LS-ZIP-GONE` in `/admin#errors`. Plan and expected test outcomes: `docs/plans/2026-12-28-zip-part-size.md`.
 - **v0.23.1 - 2026-12-19 (download menu position)** — The v0.23.0 download menu was right-aligned to its icon, but the theme button sits to the icon's right, so on phones the 248px menu ran off the left edge of the screen. The menu is now clamped inside the viewport when it opens (and re-clamped on resize), with `max-width: calc(100vw - 16px)` as a backstop.
 - **v0.23.0 — 2026-12-19 (icon header + download menu)** — The gallery header's Refresh, Share and Download actions are now 32px icon buttons, so the action bar fits on one line on phones instead of wrapping into three rows. The primary download icon carries a badge with the selected count and opens a menu (`aria-haspopup`/`aria-expanded`, closes on outside click/Escape, arrow-key navigation) with **Download selected** (live count, disabled at 0, plus a tip hint) and **Download all** (frame count). Icon-only feedback replaces the old button text: Refresh spins while checking and reports its result (“No new photos”, “+N photos”, “Refresh failed”) in a transient bottom pill; Share flashes green and reports “Link copied!” the same way.

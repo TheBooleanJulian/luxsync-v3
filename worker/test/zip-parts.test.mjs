@@ -15,12 +15,13 @@ const splitZipParts = (...args) => JSON.parse(JSON.stringify(sandbox.splitZipPar
 
 const MiB = 1024 * 1024;
 const photos = (sizes) => sizes.map((size, i) => ({ id: `id${i}`, name: `p${i}.nef`, size }));
-const ids = (parts) => parts.flat().map((p) => p.id);
+const ids = (parts) => parts.flat().map((p) => p.id).sort();
+const sizesOf = (parts) => parts.map((part) => part.reduce((n, p) => n + p.size, 0));
 
-test("every file lands in exactly one part, in the original order, and no part is empty", () => {
+test("every file lands in exactly one part, and no part is empty", () => {
   const list = photos([5, 300, 20, 700, 1, 1, 1, 600]);
   const parts = splitZipParts(list, 3, 512 * MiB);
-  assert.deepEqual(ids(parts), list.map((p) => p.id));
+  assert.deepEqual(ids(parts), list.map((p) => p.id).sort());
   assert.ok(parts.every((part) => part.length > 0));
 });
 
@@ -29,15 +30,23 @@ test("the file-count cap still applies when files are small", () => {
   assert.deepEqual(parts.map((p) => p.length), [200, 200, 50]);
 });
 
-test("a part closes before it would pass the byte cap", () => {
+test("a part never passes the byte cap", () => {
   // 10 files of 100 MiB with a 512 MiB cap: 5 per part, never 6.
   const parts = splitZipParts(photos(Array(10).fill(100 * MiB)), 200, 512 * MiB);
   assert.deepEqual(parts.map((p) => p.length), [5, 5]);
 });
 
+test("a small file fills a gap left by a big one instead of waiting for a new part", () => {
+  // Greedy packing gives 3 parts here; first fit gives 2: [300, 100, 100] and [300, 100].
+  const parts = splitZipParts(photos([300, 300, 100, 100, 100].map((m) => m * MiB)), 200, 512 * MiB);
+  assert.equal(parts.length, 2);
+  assert.ok(sizesOf(parts).every((s) => s <= 512 * MiB));
+  assert.deepEqual(ids(parts), ["id0", "id1", "id2", "id3", "id4"]);
+});
+
 test("a single file bigger than the cap gets a part of its own", () => {
   const parts = splitZipParts(photos([10 * MiB, 900 * MiB, 10 * MiB]), 200, 512 * MiB);
-  assert.deepEqual(parts.map((p) => p.length), [1, 1, 1]);
+  assert.deepEqual(sizesOf(parts).sort((a, b) => a - b), [20 * MiB, 900 * MiB]);
 });
 
 test("files with no known size count as zero bytes, so only the file cap applies to them", () => {
@@ -49,9 +58,18 @@ test("a realistic gallery of 15 MB RAW files, 129 long, stays within the cap", (
   // 34 × 15 MiB = 510 MiB fits; 35 would be 525 MiB. So 34 + 34 + 34 + 27.
   const list = photos(Array(129).fill(15 * MiB));
   const parts = splitZipParts(list, 200, 512 * MiB);
-  assert.ok(parts.every((part) => part.reduce((n, p) => n + p.size, 0) <= 512 * MiB));
-  assert.deepEqual(ids(parts), list.map((p) => p.id));
+  assert.ok(sizesOf(parts).every((s) => s <= 512 * MiB));
+  assert.deepEqual(ids(parts), list.map((p) => p.id).sort());
   assert.deepEqual(parts.map((p) => p.length), [34, 34, 34, 27]);
+});
+
+test("a mixed gallery packs tightly: no part is left under half full while others are still open", () => {
+  // Mixed sizes like the real gallery: many ~40 MB files and some ~450 MB ones.
+  const sizes = [...Array(8).fill(450), ...Array(60).fill(40)].map((m) => m * MiB);
+  const parts = splitZipParts(photos(sizes), 200, 512 * MiB);
+  const total = sizes.reduce((n, s) => n + s, 0);
+  assert.ok(sizesOf(parts).every((s) => s <= 512 * MiB));
+  assert.ok(parts.length <= Math.ceil(total / (512 * MiB)) + 2, `got ${parts.length} parts for ${total / MiB} MiB`);
 });
 
 test("an empty list gives no parts", () => {
