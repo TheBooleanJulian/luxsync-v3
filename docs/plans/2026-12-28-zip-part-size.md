@@ -28,4 +28,4 @@ handled per tap in v0.15.1).
 - The zip GET response carries `Accept-Ranges: none` (checked by reading the code).
 
 ## Open decision
-512 MiB per part is a judgement call; change `MAX_ZIP_BYTES` if clients need fewer parts.
+Started at 512 MiB; raised to 1 GiB in v0.23.4 because 512 MiB gave too many parts. A dropped 1 GiB part costs more to restart than a 512 MiB one; change `MAX_ZIP_BYTES` if restarts become a problem.
