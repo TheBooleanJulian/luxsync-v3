@@ -1,0 +1,19 @@
+# Managed by thebooleanjulian-brand — edits are overwritten on the next sync.
+# Runs the TheBooleanJulian standards check (and stack CI where detected)
+# using reusable workflows from TheBooleanJulian/thebooleanjulian-brand, so CI logic lives in one place.
+name: TBJ
+
+on:
+  push:
+    branches: [main, master, dev]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  conformance:
+    uses: TheBooleanJulian/thebooleanjulian-brand/.github/workflows/conformance.yml@v1
+  python:
+    uses: TheBooleanJulian/thebooleanjulian-brand/.github/workflows/python-ci.yml@v1
+
+  node:
+    uses: TheBooleanJulian/thebooleanjulian-brand/.github/workflows/node-ci.yml@v1

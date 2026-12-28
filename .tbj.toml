@@ -1,0 +1,5 @@
+# Written by thebooleanjulian-brand. Tier and venture are set centrally in thebooleanjulian-brand/repos.toml;
+# this stamp records which version of the standard this repo was last synced to.
+standards = "1.1.0"
+tier = "product"
+venture = "accurova"
